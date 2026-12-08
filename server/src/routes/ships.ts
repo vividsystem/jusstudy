@@ -100,102 +100,108 @@ export const projectShipRoute = new Hono<Env>()
 				return c.json({ message: "Bad request" }, 400)
 			}
 
-			const [project] = await db.select().from(projects).where(eq(projects.id, id))
-			if (!project) {
-				return c.json({ message: "Resource not found" }, 404)
-			} else if (project.creatorId != user.id) {
-				return c.json({ message: "Forbidden" }, 403)
-			} else if (!project.banner) {
-				return c.json({ message: "Project banner for ship required" }, 400)
-			}
+			return await db.transaction(async (tx) => {
+				const [project] = await tx
+					.select()
+					.from(projects)
+					.where(eq(projects.id, id))
+					.for("update")
+				if (!project) {
+					return c.json({ message: "Resource not found" }, 404)
+				} else if (project.creatorId != user.id) {
+					return c.json({ message: "Forbidden" }, 403)
+				} else if (!project.banner) {
+					return c.json({ message: "Project banner for ship required" }, 400)
+				}
 
-			const [lock] = await db
-				.select()
-				.from(projectLocks)
-				.where(and(
-					eq(projectLocks.projectId, id),
-					isNull(projectLocks.unlockedAt)
-				))
-			if (lock) {
-				return c.json({ message: "Project locked." }, 403)
-			}
-
-
-			const [lastShip] = await db
-				.select()
-				.from(projectShips)
-				.where(eq(projectShips.projectId, project.id))
-				.orderBy(desc(projectShips.createdAt))
-				.limit(1)
-			if (lastShip && (lastShip.state != "finished" && lastShip.state != "failed")) {
-				return c.json({ message: "This project has other unfinished ships" }, 400)
-			}
-
-			const links = await db
-				.select({ htProjectId: timeHackatimeLinks.hackatimeProjectName })
-				.from(timeHackatimeLinks)
-				.where(eq(timeHackatimeLinks.projectId, id))
-
-			const token = await getHackatimeAccessToken(c.req.raw.headers)
-			if (!token) {
-				return c.json({ message: "Hackatime account needs to be linked!" }, 400)
-			}
-
-			const time = await singleProjectTime(token.accessToken, links.map((l) => l.htProjectId))
-			if (!time.ok) {
-				logger.error({ project, res_status: time.res?.status, res_type: time.res?.headers.get("Content-Type"), res_url: time.res?.url }, time.error)
-				return c.json({ message: "Hackatime fetching went wrong" }, 500)
-			}
+				const [lock] = await tx
+					.select()
+					.from(projectLocks)
+					.where(and(
+						eq(projectLocks.projectId, id),
+						isNull(projectLocks.unlockedAt)
+					))
+				if (lock) {
+					return c.json({ message: "Project locked." }, 403)
+				}
 
 
-			const [lastEntry] = await db
-				.select({ id: timeEntries.id })
-				.from(timeEntries)
-				.where(and(
-					eq(timeEntries.projectId, id)))
-				.orderBy(desc(timeEntries.createdAt))
-				.limit(1)
-			if (!lastEntry) {
-				return c.json({ message: "You need to have time logged to ship" }, 400)
-			}
+				const [lastShip] = await tx
+					.select()
+					.from(projectShips)
+					.where(eq(projectShips.projectId, project.id))
+					.orderBy(desc(projectShips.createdAt))
+					.limit(1)
+				if (lastShip && (lastShip.state != "finished" && lastShip.state != "failed")) {
+					return c.json({ message: "This project has other unfinished ships" }, 400)
+				}
 
-			const [ship] = await db
-				.insert(projectShips)
-				.values({
-					projectId: id,
-					state: "pre-initial"
-				}).returning()
-			if (!ship) {
-				logger.error({ time, projectId: id }, "Couldnt create ship")
-				return c.json({ message: "Something went wrong" }, 500)
-			}
+				const links = await tx
+					.select({ htProjectId: timeHackatimeLinks.hackatimeProjectName })
+					.from(timeHackatimeLinks)
+					.where(eq(timeHackatimeLinks.projectId, id))
 
-			await db.insert(timeShipSnapshots).values({
-				timeEntryId: lastEntry.id,
-				shipId: ship.id
+				const token = await getHackatimeAccessToken(c.req.raw.headers)
+				if (!token) {
+					return c.json({ message: "Hackatime account needs to be linked!" }, 400)
+				}
+
+				const time = await singleProjectTime(token.accessToken, links.map((l) => l.htProjectId))
+				if (!time.ok) {
+					logger.error({ project, res_status: time.res?.status, res_type: time.res?.headers.get("Content-Type"), res_url: time.res?.url }, time.error)
+					return c.json({ message: "Hackatime fetching went wrong" }, 500)
+				}
+
+
+				const [lastEntry] = await tx
+					.select({ id: timeEntries.id })
+					.from(timeEntries)
+					.where(and(
+						eq(timeEntries.projectId, id)))
+					.orderBy(desc(timeEntries.createdAt))
+					.limit(1)
+				if (!lastEntry) {
+					return c.json({ message: "You need to have time logged to ship" }, 400)
+				}
+
+				const [ship] = await tx
+					.insert(projectShips)
+					.values({
+						projectId: id,
+						state: "pre-initial"
+					}).returning()
+				if (!ship) {
+					logger.error({ time, projectId: id }, "Couldnt create ship")
+					return c.json({ message: "Something went wrong" }, 500)
+				}
+
+				await tx.insert(timeShipSnapshots).values({
+					timeEntryId: lastEntry.id,
+					shipId: ship.id
+				})
+
+				const pStats = await tx.select().from(projectStats).where(eq(projectStats.projectId, id))
+				if (pStats.length == 0) {
+					await tx.insert(projectStats).values({ projectId: id })
+				} else {
+					//reset uncertainty -> multiplier instead of full-reset doesn't make sense as projects can only be reshipped once already below treshold and would therefore collapse to roughly the same sigma
+					await tx.update(projectStats).set({ sigma: 25 / 3, ordinal: pStats[0]!.mu - 3 * (25 / 3) }).where(eq(projectStats.projectId, id))
+				}
+
+
+				const res = await notifyShipCreate({
+					slackUserId: user.slackId,
+					projectId: project.id,
+					projectName: project.name
+				})
+				if (!res.ok) {
+					logger.warn({ res, shipId: ship.id, userId: user.id }, "could not notify ship creation")
+				}
+
+				return c.json({
+					ship
+				}, 201)
 			})
-
-			const pStats = await db.select().from(projectStats).where(eq(projectStats.projectId, id))
-			if (pStats.length == 0) {
-				await db.insert(projectStats).values({ projectId: id })
-			} else {
-				//reset uncertainty -> multiplier instead of full-reset doesn't make sense as projects can only be reshipped once already below treshold and would therefore collapse to roughly the same sigma
-				await db.update(projectStats).set({ sigma: 25 / 3, ordinal: pStats[0]!.mu - 3 * (25 / 3) }).where(eq(projectStats.projectId, id))
-			}
-
-
-			const res = await notifyShipCreate({
-				slackUserId: user.slackId,
-				projectId: project.id,
-				projectName: project.name
-			})
-			if (!res.ok) {
-				logger.warn({ res, shipId: ship.id, userId: user.id }, "could not notify ship creation")
-			}
-
-			return c.json({
-				ship
-			}, 201)
 		})
 	.get(
 		"/",
