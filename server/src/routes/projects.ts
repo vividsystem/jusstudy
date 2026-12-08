@@ -13,7 +13,7 @@ import { projectRatingsRoute } from "./vote";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { getHackatimeAccessToken } from "@server/lib/auth";
 import { HTTPException } from "hono/http-exception";
-import { loggedIn, loggedInAsType } from "@server/middleware/auth";
+import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import { z } from "zod";
@@ -30,7 +30,7 @@ export const projectsRoute = new Hono<Env>()
 				200: successResponse(ProjectsResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 
@@ -46,7 +46,7 @@ export const projectsRoute = new Hono<Env>()
 				401: unauthorizedError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 
@@ -123,7 +123,7 @@ export const projectsRoute = new Hono<Env>()
 				404: notFoundError,
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 
@@ -149,7 +149,7 @@ export const projectsRoute = new Hono<Env>()
 				404: messageResponse("Not found", ["Resource not found", "Not locked"]),
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 
@@ -219,7 +219,7 @@ export const projectsRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewProjectRequestSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -253,7 +253,7 @@ export const projectsRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", UpdateProjectRequestSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -324,7 +324,7 @@ export const projectsRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", HackatimeLinkRequestSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -446,7 +446,7 @@ export const projectsRoute = new Hono<Env>()
 				banner: z.instanceof(File),
 			})
 		),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const projectId = c.req.param("id")

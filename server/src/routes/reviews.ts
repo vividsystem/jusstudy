@@ -10,7 +10,7 @@ import { getCurrentShipTime } from "@server/db/helpers/time";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { notifyReviewAccept, notifyReviewReject } from "@server/lib/notify";
 import { HTTPException } from "hono/http-exception";
-import { loggedIn, loggedInAsType } from "@server/middleware/auth";
+import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
 
 export const reviewsRoute = new Hono<Env>()
 	.get(
@@ -67,7 +67,7 @@ export const projectReviewsRoute = new Hono<Env>()
 				200: successResponse(ProjectReviewsResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const id = c.req.param("id")
@@ -111,7 +111,7 @@ export const shipReviewsRoute = new Hono<Env>()
 				404: notFoundError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const id = c.req.param("id")
@@ -149,7 +149,7 @@ export const shipReviewsRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewReviewSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
