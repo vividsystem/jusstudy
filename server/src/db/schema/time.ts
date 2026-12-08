@@ -1,4 +1,4 @@
-import { boolean, integer, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, foreignKey, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { projects, projectShips } from "./main";
 import { users } from "./auth";
 import { timeEntryTypeValues } from "@shared/vars";
@@ -30,5 +30,12 @@ export const timeHackatimeLinks = pgTable("time_hackatime_links", {
 	timeEntryId: uuid().references(() => timeEntries.id).primaryKey(),
 	hackatimeProjectName: text().notNull(),
 	link: boolean().notNull(),
-	projectId: uuid().references(() => projects.id).notNull() // this probably isn't optimal but should make queries way easier
-})
+	projectId: uuid().notNull(), // this probably isn't optimal but should make queries way easier
+	userId: text().notNull()
+}, (t) => [
+	foreignKey({
+		columns: [t.projectId, t.userId],
+		foreignColumns: [projects.id, users.id]
+	}).onUpdate("cascade"), // keeps projects owner and hackatime links user syncec
+	unique("hackatime_project_name_user_id_uq").on(t.hackatimeProjectName, t.userId)
+])

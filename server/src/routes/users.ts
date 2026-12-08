@@ -50,10 +50,9 @@ export const usersRoutes = new Hono<Env>()
 				name: timeHackatimeLinks.hackatimeProjectName
 			})
 				.from(timeHackatimeLinks)
-				.innerJoin(projects, eq(projects.id, timeHackatimeLinks.projectId))
-				.where(and(
-					eq(projects.creatorId, user.id)
-				))
+				.where(
+					eq(timeHackatimeLinks.userId, user.id)
+				)
 			const alreadyInUse = linksInUse.map(l => l.name)
 
 			const allHTProjects = res.data.projects

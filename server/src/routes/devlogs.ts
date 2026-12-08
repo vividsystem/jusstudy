@@ -211,17 +211,17 @@ export const projectDevlogsRoute = new Hono<Env>()
 
 
 				const offsetTime = lastEntry?.timeAnchor || 0
-				if (stats.data <= offsetTime) {
+				if (stats.data.time <= offsetTime) {
 					throw new HTTPException(400, { message: "No time that could be logged" })
 				}
 
-				const duration = (stats.data - offsetTime)
+				const duration = (stats.data.time - offsetTime)
 
 				const [entry] = await tx.insert(timeEntries).values({
 					projectId: project.id,
 					createdBy: user.id,
 					duration,
-					timeAnchor: stats.data,
+					timeAnchor: stats.data.time,
 					type: "devlog"
 				}).returning()
 				if (!entry) {
