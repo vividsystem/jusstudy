@@ -255,9 +255,6 @@ export const voteRoute = new Hono<Env>()
 					} else {
 						logger.error({ projectId: f.projectId, shipId: f.shipId, e }, "fraud review request failed; ship state is stale")
 					}
-
-					return c.json({ message: "Something went wrong" }, 500)
-
 				}
 
 				const [creator] = await db
