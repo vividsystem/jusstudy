@@ -81,7 +81,7 @@ export default function VotePage() {
 		return <p>loading</p>
 	}
 
-	const sorted = data.projects.sort((a, b) => a.position - b.position);
+	const sorted = data.projects.toSorted((a, b) => a.position - b.position);
 
 	const startNew = () => {
 		refetch()
