@@ -223,8 +223,8 @@ export const voteRoute = new Hono<Env>()
 							.orderBy(desc(projectShips.createdAt))
 							.limit(1)
 						if (!ship) {
-							logger.error({ projectId: r.projectId }, "Could not find ship finishing vote round")
-							throw new HTTPException(500, { message: "Something went wrong" })
+							logger.info({ projectId: r.projectId }, "Could not find ship in voting. Potentially finished voting.")
+							continue;
 						}
 
 						const timeRes = await getCurrentShipTime(r.projectId, tx, { logger })
