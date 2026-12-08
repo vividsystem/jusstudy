@@ -47,10 +47,10 @@ export function calculatePayout(ordinal: number, reviewBphBoost: number, timeLog
 	const timeLeftAfterFirst10h = Math.max(timeLoggedInSeconds - 10 * 3600, 0) // in s
 	const timeFirst10h = Math.min(10 * 3600, Math.max(timeLoggedInSeconds, 0)) // in s
 
-	return (
+	return Math.round((
 		(multiplierPerHour(ordinal) + reviewBphBoost) * timeLeftAfterFirst10h
 		+ first10hMultiplierPerHour(ordinal) * timeFirst10h
-	) / 3600 // per hour instead of per s
+	) / 3600) // per hour instead of per s
 }
 
 const MAX_PAYOUT = 1.3; // in books
