@@ -23,6 +23,7 @@ import { trace } from "@opentelemetry/api"
 import { logger as rootLogger } from "./logger"
 import seed from "./db/seed";
 import db from "./db";
+import { startBackgroundWorkers } from "./lib/workers";
 
 
 export type Env = {
@@ -116,5 +117,7 @@ export type Client = ReturnType<typeof hc<AppType>>;
 export type AppType = typeof app;
 
 seed(db)
+
+startBackgroundWorkers()
 
 export default app;
