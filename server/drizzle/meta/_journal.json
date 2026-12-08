@@ -15,6 +15,13 @@
       "when": 1793002935416,
       "tag": "0001_project-banner",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796702615539,
+      "tag": "0002_misty_omega_flight",
+      "breakpoints": true
     }
   ]
 }

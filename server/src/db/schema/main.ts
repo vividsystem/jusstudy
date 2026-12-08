@@ -1,6 +1,6 @@
-import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
-import { relations } from "drizzle-orm";
+import { notInArray, relations, sql } from "drizzle-orm";
 import { shopOrders } from "./shop";
 import { timeEntries, timeHackatimeLinks } from "./time";
 import { projectCategoryValues, shipStatusValues } from "@shared/vars";
@@ -132,7 +132,11 @@ export const projectShips = pgTable("project_ships", {
 	state: shipStatus().notNull().default("pre-initial").notNull(),
 	payout: integer(),
 	projectId: uuid().references(() => projects.id, { onDelete: "cascade" }).notNull()
-})
+}, (t) => [
+	uniqueIndex("one_active_ship_per_project")
+		.on(t.projectId)
+		.where(sql`${t.state} NOT IN ('finished', 'failed')`)
+])
 
 export const projectShipRelations = relations(projectShips, ({ one, many }) => ({
 	project: one(projects, {

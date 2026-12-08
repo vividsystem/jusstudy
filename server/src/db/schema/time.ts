@@ -21,8 +21,8 @@ export const timeCorrections = pgTable("time_corrections", {
 })
 
 export const timeShipSnapshots = pgTable("time_ship_snapshots", {
-	timeEntryId: uuid().references(() => timeEntries.id).primaryKey(),
-	shipId: uuid().references(() => projectShips.id),
+	timeEntryId: uuid().references(() => timeEntries.id),
+	shipId: uuid().references(() => projectShips.id).primaryKey(),
 	// shipState: shipStatus().notNull()
 })
 
