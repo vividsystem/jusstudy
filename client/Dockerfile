@@ -36,5 +36,6 @@ COPY --from=builder /app/client/dist /usr/share/nginx/html/docs
 COPY --from=builder /app/client/client-dist/client /usr/share/nginx/html
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx_api_proxy_snippet.conf /etc/nginx/snippets/nginx_api_proxy.conf
 
 EXPOSE 8080
