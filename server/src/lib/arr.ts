@@ -1,5 +1,8 @@
 export function uniqueEntriesEqual<T>(a: T[], b: T[]): boolean {
+	const setA = new Set(a);
+	const setB = new Set(b);
+
+	if (setA.size !== a.length || setB.size !== b.length) return false;
 	if (a.length !== b.length) return false;
-	const set = new Set(a);
-	return b.every(x => set.has(x));
+	return b.every(x => setA.has(x));
 }
