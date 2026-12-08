@@ -1,8 +1,8 @@
 import db from "@server/db";
 import { Hono } from "hono";
 import { describeRoute, validator as zValidator } from "hono-openapi"
-import { projectLocks, projects, timeEntries, timeHackatimeLinks } from "@server/db/schema";
-import { and, desc, eq, getTableColumns, isNull } from "drizzle-orm";
+import { projectLocks, projects, projectShips, timeEntries, timeHackatimeLinks } from "@server/db/schema";
+import { and, desc, eq, getTableColumns, isNull, notInArray } from "drizzle-orm";
 import { HackatimeLinkRequestSchema, NewProjectRequestSchema, UpdateProjectRequestSchema, ProjectsResponseSchema, LocksResponseSchema, ProjectByIdResponseSchema, LocksByProjectIdResponseSchema, ActiveProjectLockResponseSchema, NewProjectResponseSchema, UpdateProjectResponseSchema } from "@shared/validation";
 import { projectDevlogsRoute } from "./devlogs";
 import { projectShipRoute } from "./ships";
@@ -247,7 +247,7 @@ export const projectsRoute = new Hono<Env>()
 			responses: {
 				401: unauthorizedError,
 				404: notFoundError,
-				403: messageResponse("Missing permissions", ["Forbidden", "Project locked."]),
+				403: messageResponse("Missing permissions", ["Forbidden", "Project locked.", "You cannot edit a project while its ship is ongoing"]),
 				500: internalServerError,
 				200: successResponse(UpdateProjectResponseSchema)
 			}
@@ -267,6 +267,17 @@ export const projectsRoute = new Hono<Env>()
 				return c.json({ message: "Resource not found" }, 404)
 			} else if (project.creatorId != user.id) {
 				return c.json({ message: "Forbidden" }, 403)
+			}
+
+			const [ongoingShip] = await db
+				.select()
+				.from(projectShips)
+				.where(and(
+					notInArray(projectShips.state, ["finished", "failed"]),
+					eq(projectShips.projectId, project.id)
+				))
+			if (ongoingShip) {
+				return c.json({ message: "You cannot edit a project while its ship is ongoing" }, 403)
 			}
 
 			const [lock] = await db
@@ -386,7 +397,7 @@ export const projectsRoute = new Hono<Env>()
 					.values({
 						projectId: project.id,
 						duration: 0,
-						timeAnchor: (prevEntry?.timeAnchor || 0) + time.data.time,
+						timeAnchor: (prevEntry?.timeAnchor || 0),
 						createdBy: user.id,
 						type: "htlink"
 					})
@@ -418,7 +429,7 @@ export const projectsRoute = new Hono<Env>()
 				200: messageResponse("Banner uploaded"),
 				400: messageResponse("Invalid filetypes"),
 				401: unauthorizedError,
-				403: missingPermissionsError,
+				403: messageResponse("Forbidden", ["You cannot edit a project while its ship is ongoing", "Project locked."]),
 				404: notFoundError,
 				413: messageResponse("File too large")
 			}
@@ -449,6 +460,29 @@ export const projectsRoute = new Hono<Env>()
 			} else if (project.creatorId != user.id) {
 				return c.json({ message: "Forbidden" }, 403)
 			}
+
+			const [ongoingShip] = await db
+				.select()
+				.from(projectShips)
+				.where(and(
+					notInArray(projectShips.state, ["finished", "failed"]),
+					eq(projectShips.projectId, project.id)
+				))
+			if (ongoingShip) {
+				return c.json({ message: "You cannot edit a project while its ship is ongoing" }, 403)
+			}
+
+			const [lock] = await db
+				.select()
+				.from(projectLocks)
+				.where(and(
+					eq(projectLocks.projectId, projectId),
+					isNull(projectLocks.unlockedAt)
+				))
+			if (lock) {
+				return c.json({ message: "Project locked." }, 403)
+			}
+
 
 			const { banner } = c.req.valid("form")
 
