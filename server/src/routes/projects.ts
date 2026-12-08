@@ -111,7 +111,7 @@ export const projectsRoute = new Hono<Env>()
 				.orderBy(desc(timeEntries.createdAt))
 				.limit(1)
 
-			return c.json({ project: { ...project, unloggedTime: stats.data - (lastEntry?.timeAnchor || 0) } }, 200)
+			return c.json({ project: { ...project, unloggedTime: stats.data.time - (lastEntry?.timeAnchor || 0) } }, 200)
 		})
 	.get(
 		"/:id/locks",
@@ -307,7 +307,7 @@ export const projectsRoute = new Hono<Env>()
 				401: unauthorizedError,
 				404: notFoundError,
 				403: messageResponse("Missing permissions", ["Forbidden", "Project locked."]),
-				400: messageResponse("Bad request", ["This hackatime project has already been linked to another project!", "Hackatime account needs to be linked!"]),
+				400: messageResponse("Bad request", ["This hackatime project has already been linked to another project!", "Hackatime account needs to be linked!", "Bad request"]),
 				500: internalServerError,
 				201: messageResponse("Success", ["Successfully linked"])
 			}
@@ -340,18 +340,6 @@ export const projectsRoute = new Hono<Env>()
 
 			const data = c.req.valid('json')
 
-			const alreadyExisting = await db
-				.select()
-				.from(timeHackatimeLinks)
-				.where(and(
-					eq(timeHackatimeLinks.hackatimeProjectName, data.id),
-					eq(projects.creatorId, user.id)
-				))
-				.innerJoin(projects, eq(projects.id, timeHackatimeLinks.projectId))
-			if (alreadyExisting.length != 0) {
-				return c.json({ message: "This hackatime project has already been linked to another project!" }, 400)
-			}
-
 			const token = await getHackatimeAccessToken(c.req.raw.headers)
 			if (!token) {
 				return c.json({ message: "Hackatime account needs to be linked!" }, 400)
@@ -365,9 +353,21 @@ export const projectsRoute = new Hono<Env>()
 					logger.error(time.error)
 					return c.json({ message: "Something went wrong" }, 500)
 				}
+			} else if (time.data.names.length !== 1 || time.data.names[0] != data.id) {
+				return c.json({ message: "Bad request" }, 400)
 			}
 
 			return await db.transaction(async (tx) => {
+				const alreadyExisting = await tx
+					.select()
+					.from(timeHackatimeLinks)
+					.where(and(
+						eq(timeHackatimeLinks.hackatimeProjectName, data.id),
+						eq(timeHackatimeLinks.userId, user.id)
+					))
+				if (alreadyExisting.length != 0) {
+					return c.json({ message: "This hackatime project has already been linked to another project!" }, 400)
+				}
 				// lock project
 				await tx
 					.select({ id: projects.id })
@@ -386,10 +386,11 @@ export const projectsRoute = new Hono<Env>()
 					.values({
 						projectId: project.id,
 						duration: 0,
-						timeAnchor: (prevEntry?.timeAnchor || 0) + time.data,
+						timeAnchor: (prevEntry?.timeAnchor || 0) + time.data.time,
 						createdBy: user.id,
 						type: "htlink"
-					}).returning()
+					})
+					.returning()
 				if (!entry) {
 					logger.error({ entry, prevEntry, project, new_ht_project: data.id }, "Couldnt create new time entry")
 					throw new HTTPException(500, { message: "Something went wrong" })
@@ -399,7 +400,8 @@ export const projectsRoute = new Hono<Env>()
 					projectId: project.id,
 					link: true,
 					hackatimeProjectName: data.id,
-					timeEntryId: entry.id
+					timeEntryId: entry.id,
+					userId: user.id
 				}).returning()
 				if (!newLink) {
 					logger.error({ entry, prevEntry, project, new_ht_project: data.id }, "Couldnt create ht link")

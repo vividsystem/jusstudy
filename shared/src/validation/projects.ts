@@ -28,7 +28,7 @@ export type Project = z.infer<typeof projectSchema>
 export type ProjectLock = z.infer<typeof projectLockSchema>
 
 export const HackatimeLinkRequestSchema = z.object({
-	id: z.string().nonempty()
+	id: z.string().nonempty().trim().regex(/^[^,]*$/, "Commas are not allowed")
 })
 
 export const NewProjectRequestSchema = projectSchema.omit({

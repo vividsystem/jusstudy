@@ -11,7 +11,7 @@ type ClientRes<T> = Promise<{
 	error: string
 	res?: Response
 }>
-export async function singleProjectTime(accessToken: string, links: string[]): ClientRes<number> {
+export async function singleProjectTime(accessToken: string, links: string[]): ClientRes<{ time: number, names: string[] }> {
 	const res = await hackatime.projects(accessToken, { startDate: ENV.START_DATE, projects: links.join(",") })
 	if (!res.ok) {
 		return { ok: false, error: res.error, res: res.res }
@@ -21,7 +21,12 @@ export async function singleProjectTime(accessToken: string, links: string[]): C
 		return { ok: false, error: "Could not find hackatime projects" }
 	}
 
-	return { ok: true, data: res.data.projects.reduce((acc, p) => acc + p.total_seconds, 0) }
+	return {
+		ok: true, data: {
+			time: res.data.projects.reduce((acc, p) => acc + p.total_seconds, 0),
+			names: res.data.projects.map(p => p.name)
+		}
+	}
 
 }
 export default hackatime;
