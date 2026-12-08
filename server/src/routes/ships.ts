@@ -12,6 +12,7 @@ import { NewShipResponseSchema, ProjectShipsResponseSchema, ShipByIdResponseSche
 import { getHackatimeAccessToken } from "@server/lib/auth";
 import { notifyShipCreate } from "@server/lib/notify";
 import { loggedIn, loggedInAndEligible } from "@server/middleware/auth";
+import { HTTPException } from "hono/http-exception";
 
 export const shipsRoute = new Hono<Env>()
 	.get(
@@ -107,11 +108,11 @@ export const projectShipRoute = new Hono<Env>()
 					.where(eq(projects.id, id))
 					.for("update")
 				if (!project) {
-					return c.json({ message: "Resource not found" }, 404)
+					throw new HTTPException(404, { message: "Resource not found" })
 				} else if (project.creatorId != user.id) {
-					return c.json({ message: "Forbidden" }, 403)
+					throw new HTTPException(403, { message: "Forbidden" })
 				} else if (!project.banner) {
-					return c.json({ message: "Project banner for ship required" }, 400)
+					throw new HTTPException(400, { message: "Project banner for ship required" })
 				}
 
 				const [lock] = await tx
@@ -122,7 +123,7 @@ export const projectShipRoute = new Hono<Env>()
 						isNull(projectLocks.unlockedAt)
 					))
 				if (lock) {
-					return c.json({ message: "Project locked." }, 403)
+					throw new HTTPException(403, { message: "Project locked." })
 				}
 
 
@@ -133,7 +134,7 @@ export const projectShipRoute = new Hono<Env>()
 					.orderBy(desc(projectShips.createdAt))
 					.limit(1)
 				if (lastShip && (lastShip.state != "finished" && lastShip.state != "failed")) {
-					return c.json({ message: "This project has other unfinished ships" }, 400)
+					throw new HTTPException(400, { message: "This project has other unfinished ships" })
 				}
 
 				const links = await tx
@@ -143,13 +144,13 @@ export const projectShipRoute = new Hono<Env>()
 
 				const token = await getHackatimeAccessToken(c.req.raw.headers)
 				if (!token) {
-					return c.json({ message: "Hackatime account needs to be linked!" }, 400)
+					throw new HTTPException(400, { message: "Hackatime account needs to be linked!" })
 				}
 
 				const time = await singleProjectTime(token.accessToken, links.map((l) => l.htProjectId))
 				if (!time.ok) {
 					logger.error({ project, res_status: time.res?.status, res_type: time.res?.headers.get("Content-Type"), res_url: time.res?.url }, time.error)
-					return c.json({ message: "Hackatime fetching went wrong" }, 500)
+					throw new HTTPException(500, { message: "Hackatime fetching went wrong" })
 				}
 
 
@@ -161,7 +162,7 @@ export const projectShipRoute = new Hono<Env>()
 					.orderBy(desc(timeEntries.createdAt))
 					.limit(1)
 				if (!lastEntry) {
-					return c.json({ message: "You need to have time logged to ship" }, 400)
+					throw new HTTPException(400, { message: "You need to have time logged to ship" })
 				}
 
 				const [ship] = await tx
@@ -172,7 +173,7 @@ export const projectShipRoute = new Hono<Env>()
 					}).returning()
 				if (!ship) {
 					logger.error({ time, projectId: id }, "Couldnt create ship")
-					return c.json({ message: "Something went wrong" }, 500)
+					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 
 				await tx.insert(timeShipSnapshots).values({
