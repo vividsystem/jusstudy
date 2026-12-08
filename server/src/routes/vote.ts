@@ -148,37 +148,37 @@ export const voteRoute = new Hono<Env>()
 				return c.json({ message: "Forbidden" }, 403)
 			}
 
-			const roundsProjects = await db
-				.select()
-				.from(votingRoundProjects)
-				.innerJoin(projectStats, eq(projectStats.projectId, votingRoundProjects.projectId))
-				.where(eq(votingRoundProjects.roundId, current.id))
-
-			const projectStatsMap = new Map(roundsProjects.map(p => [p.project_stats.projectId, p.project_stats]))
-
-			const equal = uniqueEntriesEqual(roundsProjects.map(rp => rp.voting_round_projects.projectId), data.ratings.map(rt => rt.projectId))
-			if (!equal) {
-				return c.json({ message: "Invalid projects" }, 400)
-			}
-
-			// check total star number used (individual stars checked using zod)
-			const nStars = data.ratings.reduce((acc, cur) => (acc + cur.creativity + cur.technicality + cur.documentation + cur.implementation), 0)
-			if (nStars > STAR_BUDGET) {
-				return c.json({ message: "Too many stars used" }, 400)
-			}
-
-			// get "teams" or pairs of mu/sigma
-			const teams = data.ratings.map(r => [
-				rating({ mu: projectStatsMap.get(r.projectId)!.mu, sigma: projectStatsMap.get(r.projectId)!.sigma })
-			])
-
-			const scores = data.ratings.map(r =>
-				balanceCategories(r.technicality, r.documentation, r.creativity, r.implementation)
-			)
-
-			const updatedTeams = rate(teams, { score: scores })
-
 			const finished = await db.transaction(async (tx) => {
+				const roundsProjects = await tx
+					.select()
+					.from(votingRoundProjects)
+					.innerJoin(projectStats, eq(projectStats.projectId, votingRoundProjects.projectId))
+					.where(eq(votingRoundProjects.roundId, current.id))
+					.orderBy(votingRoundProjects.projectId) // prevent dead-lock by using consistent order
+					.for("update", { of: projectStats })
+
+				const projectStatsMap = new Map(roundsProjects.map(p => [p.project_stats.projectId, p.project_stats]))
+
+				const equal = uniqueEntriesEqual(roundsProjects.map(rp => rp.voting_round_projects.projectId), data.ratings.map(rt => rt.projectId))
+				if (!equal) {
+					throw new HTTPException(400, { message: "Invalid projects" })
+				}
+
+				const nStars = data.ratings.reduce((acc, cur) => (acc + cur.creativity + cur.technicality + cur.documentation + cur.implementation), 0)
+				if (nStars != STAR_BUDGET) {
+					throw new HTTPException(400, { message: "Too many stars used" })
+				}
+
+				// get "teams" or pairs of mu/sigma
+				const teams = data.ratings.map(r => [
+					rating({ mu: projectStatsMap.get(r.projectId)!.mu, sigma: projectStatsMap.get(r.projectId)!.sigma })
+				])
+
+				const scores = data.ratings.map(r =>
+					balanceCategories(r.technicality, r.documentation, r.creativity, r.implementation)
+				)
+
+				const updatedTeams = rate(teams, { score: scores })
 				const [claimed] = await tx
 					.update(votingRounds)
 					.set({ completedAt: new Date() })
