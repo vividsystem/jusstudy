@@ -1,6 +1,6 @@
 import db from "@server/db";
 import { projectLocks, projects, projectStats, users } from "@server/db/schema";
-import { and, avg, count, desc, eq, getTableColumns, isNotNull, isNull, ne, or, sql, sum } from "drizzle-orm";
+import { and, avg, count, desc, eq, getTableColumns, isNotNull, isNull, ne, notExists, or, sql, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from "..";
 import { successResponse, unauthorizedError } from "@server/lib/responses";
@@ -36,7 +36,12 @@ export const rankingsRoute = new Hono<Env>()
 				.innerJoin(users, eq(projects.creatorId, users.id))
 				.where(and(
 					ne(projectStats.matchups, 0),
-					eq(users.banned, false)
+					eq(users.banned, false),
+					notExists(db
+						.select({ projectId: projectLocks.projectId })
+						.from(projectLocks)
+						.where(and(eq(projects.id, projectLocks.projectId), isNull(projectLocks.unlockedAt)))
+					)
 				))
 				.orderBy(desc(projectStats.ordinal)).limit(50)
 
@@ -69,12 +74,12 @@ export const rankingsRoute = new Hono<Env>()
 			}).from(projects)
 				.innerJoin(projectStats, eq(projectStats.projectId, projects.id))
 				.innerJoin(users, eq(projects.creatorId, users.id))
-				.leftJoin(projectLocks, eq(projectLocks.projectId, projects.id))
 				.where(and(
 					ne(projectStats.matchups, 0),
-					or(
-						isNull(projectLocks.lockedAt),
-						isNotNull(projectLocks.unlockedAt)
+					notExists(db
+						.select({ projectId: projectLocks.projectId })
+						.from(projectLocks)
+						.where(and(eq(projects.id, projectLocks.projectId), isNull(projectLocks.unlockedAt)))
 					),
 					eq(users.banned, false)
 				))
