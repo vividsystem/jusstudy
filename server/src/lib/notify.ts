@@ -21,31 +21,41 @@ interface SpanConfig {
 
 async function makeRequest<V>(path: string, spanCfg: SpanConfig, body: V): Promise<NotsResponse | { ok: false } & BotErrorType> {
 	return await withSpan(externalTracer, SpanKind.CLIENT, spanCfg.spanName, async (span) => {
-		if (spanCfg.attributes) {
-			span.setAttributes(spanCfg.attributes)
-		}
-		const url = new URL(path, ENV.BOT_HOST)
-		const res = await fetch(url, {
-			method: "POST",
-			headers: {
-				"Authorization": `Bearer ${ENV.BOT_ACCESS_TOKEN}`,
-				"Content-Type": "application/json"
-			},
-			body: JSON.stringify(body)
-		})
-		span.setAttributes({ "peer.service": "slack", "http.response.status_code": res.status })
-		if (!res.ok) {
-			const data = await res.json() as BotErrorType
-			span.setStatus({ code: SpanStatusCode.ERROR })
-			span.setAttribute("response.errorDetail", data.detail)
-			externalServiceFailures.add(1, { service: "emi", operation: path })
-			return { ...data, ok: false } as { ok: false } & BotErrorType
-		}
+		try {
+			if (spanCfg.attributes) {
+				span.setAttributes(spanCfg.attributes)
+			}
+			const url = new URL(path, ENV.BOT_HOST)
+			const res = await fetch(url, {
+				method: "POST",
+				headers: {
+					"Authorization": `Bearer ${ENV.BOT_ACCESS_TOKEN}`,
+					"Content-Type": "application/json"
+				},
+				body: JSON.stringify(body)
+			})
+			span.setAttributes({ "peer.service": "slack", "http.response.status_code": res.status })
+			if (!res.ok) {
+				const data = await res.json() as BotErrorType
+				span.setStatus({ code: SpanStatusCode.ERROR })
+				span.setAttribute("response.errorDetail", data.detail)
+				externalServiceFailures.add(1, { service: "emi", operation: path })
+				return { ...data, ok: false } as { ok: false } & BotErrorType
+			}
 
-		const data = await res.json() as NotsResponse
+			const data = await res.json() as NotsResponse
 
-		span.setStatus({ code: SpanStatusCode.OK })
-		return data
+			span.setStatus({ code: SpanStatusCode.OK })
+			return data
+		} catch (e) {
+			const error = e instanceof Error ? e : new Error(String(e))
+			span.recordException(error)
+			span.setStatus({ code: SpanStatusCode.ERROR, message: error.message })
+			return {
+				ok: false,
+				detail: error.message
+			}
+		}
 	})
 }
 
