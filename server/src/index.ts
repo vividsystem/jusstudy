@@ -1,7 +1,8 @@
 import "./instrumentation"; // keep this in the first line. DO NOT MOVE
 import { Hono } from "hono";
-import { Scalar } from "@scalar/hono-api-reference"
+import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
+import { csrf } from "hono/csrf";
 import { auth } from "./auth";
 import { usersRoutes } from "./routes/users";
 import { projectsRoute } from "./routes/projects";
@@ -49,6 +50,7 @@ const app = new Hono<Env>().basePath("/api")
 			credentials: true,
 		}),
 	)
+	.use(csrf({ origin: ENV.CORS_ORIGIN }))
 	.use(
 		async (c, next) => {
 			const session = await auth.api.getSession({ headers: c.req.raw.headers });
