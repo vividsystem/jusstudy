@@ -1,6 +1,6 @@
 import db from "@server/db";
 import { projectLocks, projects, projectStats, users } from "@server/db/schema";
-import { and, avg, count, desc, eq, getTableColumns, isNotNull, isNull, ne, notExists, or, sql, sum } from "drizzle-orm";
+import { and, avg, count, desc, eq, getTableColumns, isNull, ne, notExists, sql, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from "..";
 import { successResponse, unauthorizedError } from "@server/lib/responses";
