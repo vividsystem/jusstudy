@@ -42,7 +42,12 @@ export function UserHistoryProjectCard({ locks, project, nDevlogs, ...props }: U
 			<div className="flex items-center justify-between">
 				<h2 className="text-5xl text-beige">{project.name}</h2>
 				{lock && (
-					<button className={"border border-egg-yellow rounded-md p-2 bg-green-400"} onClick={() => props.unlock()}>
+					<button className={"border border-egg-yellow rounded-md p-2 bg-green-400"} onClick={(e) => {
+						e.preventDefault()
+						e.stopPropagation()
+						props.unlock()
+					}
+					}>
 						<Unlock className="size-8" />
 					</button>
 				)}
