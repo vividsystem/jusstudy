@@ -1,6 +1,6 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
 import db from "@server/db";
-import { projects, projectShips } from "@server/db/schema/main";
+import { projectLocks, projects, projectShips } from "@server/db/schema/main";
 import { projectStats, ratings, userStats, votingRoundProjects, votingRounds } from "@server/db/schema/voting";
 import { balanceCategories, calculatePayout, SIGMA_THRESHOLD, weightedSample } from "@server/voting";
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
@@ -60,15 +60,18 @@ export const voteRoute = new Hono<Env>()
 					sigma: projectStats.sigma
 				})
 				.from(projectStats)
+				.leftJoin(projectLocks, eq(projectLocks.projectId, projectStats.projectId))
 				.innerJoin(projectShips, and(
 					eq(projectShips.projectId, projectStats.projectId),
 					eq(projectShips.state, "voting"),
 				))
 				.where(and(
 					notInArray(projectStats.projectId, ownProjects.map(p => p.projectId)),
+					isNull(projectLocks.projectId)
 				))
 				.orderBy(desc(projectStats.sigma))
 				.limit(CANDIDATE_POOL_SIZE);
+
 
 
 			if (candidates.length < 4) {
