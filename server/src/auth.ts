@@ -117,7 +117,6 @@ export const auth = betterAuth({
 					mapProfileToUser: async (p) => {
 						const profile = p as unknown as HackatimeProfile
 						// TODO map gh username
-						// TODO find the correct email
 
 						return {
 							email: profile.emails[0],
@@ -217,7 +216,9 @@ export const auth = betterAuth({
 	},
 	account: {
 		accountLinking: {
-			trustedProviders: ["hackatime"]
+			trustedProviders: ["hackatime"],
+			allowDifferentEmails: true,
+			disableImplicitLinking: true
 		}
 	},
 	telemetry: {
