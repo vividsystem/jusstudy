@@ -1,6 +1,6 @@
 import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
-import { notInArray, relations, sql } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import { shopOrders } from "./shop";
 import { timeEntries, timeHackatimeLinks } from "./time";
 import { projectCategoryValues, shipStatusValues } from "@shared/vars";
