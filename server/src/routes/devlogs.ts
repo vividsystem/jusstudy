@@ -14,7 +14,7 @@ import { mapAttachmentsToDevlogs } from "@server/lib/devlogs";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { getHackatimeAccessToken } from "@server/lib/auth";
 import { HTTPException } from "hono/http-exception";
-import { loggedIn } from "@server/middleware/auth";
+import { loggedInAndEligible } from "@server/middleware/auth";
 
 
 const recentDevlogQuerySchema = z.object({
@@ -33,7 +33,7 @@ export const devlogsRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("query", recentDevlogQuerySchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const logger = c.get("logger")
 			const q = c.req.valid("query")
@@ -106,7 +106,7 @@ export const devlogsRoute = new Hono<Env>()
 				images: z.union([z.instanceof(File), z.array(z.instanceof(File))]),
 			})
 		),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user");
 			const id = c.req.param("id")
@@ -154,13 +154,14 @@ export const projectDevlogsRoute = new Hono<Env>()
 				400: messageResponse("Bad request", [
 					"Bad request",
 					"Hackatime account needs to be linked!",
+					"Hackatime projects need to be linked!",
 					"No time that could be logged"
 				]),
 				500: internalServerError
 			}
 		}),
 		zValidator("json", NewDevlogRequestSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -187,6 +188,10 @@ export const projectDevlogsRoute = new Hono<Env>()
 				.select({ name: timeHackatimeLinks.hackatimeProjectName })
 				.from(timeHackatimeLinks)
 				.where(eq(timeHackatimeLinks.projectId, projectId))
+
+			if (links.length === 0) {
+				return c.json({ message: "Hackatime projects need to be linked!" }, 400)
+			}
 
 			const stats = await singleProjectTime(token.accessToken, links.map((l) => l.name))
 			if (!stats.ok) {
@@ -265,7 +270,7 @@ export const projectDevlogsRoute = new Hono<Env>()
 				400: messageResponse("Bad request")
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const projectId = c.req.param("id")
 			if (!projectId) {

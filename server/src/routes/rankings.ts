@@ -6,7 +6,7 @@ import type { Env } from "..";
 import { successResponse, unauthorizedError } from "@server/lib/responses";
 import { RankingProjectsResponseSchema, RankingUsersResponseSchema } from "@shared/validation"
 import { describeRoute } from "hono-openapi";
-import { loggedIn } from "@server/middleware/auth";
+import { loggedInAndEligible } from "@server/middleware/auth";
 
 export const rankingsRoute = new Hono<Env>()
 	.get(
@@ -17,7 +17,7 @@ export const rankingsRoute = new Hono<Env>()
 				200: successResponse(RankingProjectsResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const projectCols = getTableColumns(projects)
 			const res = await db.select({
@@ -54,7 +54,7 @@ export const rankingsRoute = new Hono<Env>()
 				200: successResponse(RankingUsersResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const res = await db.select({
 				avgOrdinals: avg(projectStats.ordinal).mapWith(Number),

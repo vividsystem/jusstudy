@@ -13,12 +13,6 @@ type ErrorBody = { message: string }
 type Unauthorized = TypedResponse<ErrorBody, 401, "json">
 type Forbidden = TypedResponse<ErrorBody, 403, "json">
 
-export const loggedIn = createMiddleware<LoggedInEnv, string, {}, Unauthorized>(async (c, next) => {
-	const user = c.get("user")
-	if (!user) return c.json({ message: "Unauthorized" }, 401)
-
-	await next()
-})
 
 export const loggedInAndEligible = createMiddleware<LoggedInEnv, string, {}, Unauthorized | Forbidden>(async (c, next) => {
 	const user = c.get("user")

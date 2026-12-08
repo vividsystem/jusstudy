@@ -2,7 +2,7 @@ import { describeRoute, validator as zValidator } from "hono-openapi";
 import db from "@server/db";
 import { addresses, devlogAttachments, devlogs, projectLocks, projects, projectShips, shopOrders, timeEntries, timeHackatimeLinks, users, userStats } from "@server/db/schema";
 import hackatime from "@server/hackatime/client";
-import { and, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { NewAddressRequestSchema, HackatimeProjectResponseSchema, UserStatsResponseSchema, UserStatsByIdResponseSchema, NewAddressResponseSchema, AddressesResponseSchema, UserSearchResponseSchema, BanUserResponseSchema, UserByIdResponseSchema, UserProjectsResponseSchema, UserDevlogsResponseSchema } from "@shared/validation"
 import z from "zod";
@@ -11,7 +11,7 @@ import { internalServerError, messageResponse, missingPermissionsError, notFound
 import { getHackatimeAccessToken } from "@server/lib/auth";
 import { HTTPException } from "hono/http-exception";
 import { ENV } from "@server/lib/config";
-import { loggedIn, loggedInAsType } from "@server/middleware/auth";
+import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
 
 const searchSchema = z.object({
 	q: z.string().min(1).max(100),
@@ -30,7 +30,7 @@ export const usersRoutes = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -71,7 +71,7 @@ export const usersRoutes = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -96,7 +96,7 @@ export const usersRoutes = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const logger = c.get("logger")
 			const { id } = c.req.param()
@@ -149,7 +149,7 @@ export const usersRoutes = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewAddressRequestSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -175,7 +175,7 @@ export const usersRoutes = new Hono<Env>()
 				200: successResponse(AddressesResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const res = await db.select().from(addresses).where(eq(addresses.userId, user.id))
@@ -230,14 +230,21 @@ export const usersRoutes = new Hono<Env>()
 		describeRoute({
 			responses: {
 				401: unauthorizedError,
-				403: missingPermissionsError,
+				403: messageResponse("Forbidden", ["Forbidden", "Your stupidity should be punished"]),
 				404: notFoundError,
 				200: successResponse(BanUserResponseSchema)
 			}
 		}),
 		loggedInAsType(["admin", "fraud"]),
 		async (c) => {
+			const user = c.get("user")
 			const { id } = c.req.param()
+			if (user.id === id) return c.json({ message: "Your stupidity should be punished" }, 403)
+
+			const [toBeBanned] = await db.select().from(users).where(eq(users.id, id))
+			if (!toBeBanned) {
+				return c.json({ message: "Resource not found" }, 404)
+			} else if (toBeBanned.type === "admin" && user.type === "fraud") return c.json({ message: "Forbidden" }, 403)
 
 			const alreadyFulfilled = await db.transaction(async (tx) => {
 				const [banned] = await tx
@@ -248,6 +255,19 @@ export const usersRoutes = new Hono<Env>()
 				if (!banned) {
 					throw new HTTPException(404, { message: "Resource not found" })
 				}
+
+				const p = await tx
+					.select({ id: projects.id })
+					.from(projects)
+					.where(eq(projects.creatorId, banned.id))
+
+				await tx
+					.update(projectShips)
+					.set({ state: "failed" })
+					.where(and(
+						notInArray(projectShips.state, ["failed", "finished"]),
+						inArray(projectShips.projectId, p.map(proj => proj.id))
+					))
 
 				await tx.delete(shopOrders).where(and(
 					eq(shopOrders.userId, id),
@@ -271,7 +291,7 @@ export const usersRoutes = new Hono<Env>()
 				404: notFoundError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const loggedInUser = c.get("user")
 			const { id } = c.req.param()
@@ -288,7 +308,7 @@ export const usersRoutes = new Hono<Env>()
 
 			return c.json({ user }, 200)
 		})
-	.get("/:id/locks", loggedIn, async (c) => {
+	.get("/:id/locks", loggedInAndEligible, async (c) => {
 		const user = c.get("user")
 		const { id } = c.req.param()
 		if (user.id !== id && user.type != "admin") return c.json({ message: "Forbidden" }, 403)
@@ -310,7 +330,7 @@ export const usersRoutes = new Hono<Env>()
 				200: successResponse(UserProjectsResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const { id } = c.req.param()
 
@@ -335,7 +355,7 @@ export const usersRoutes = new Hono<Env>()
 				404: notFoundError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const { id } = c.req.param()
 

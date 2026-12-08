@@ -8,7 +8,7 @@ import { addresses, itemVariants, orderVariantSelection, shopItemOptions, shopIt
 import { and, count, desc, eq, getTableColumns, gte, inArray, sql } from "drizzle-orm";
 import { notifyOrderCreated } from "@server/lib/notify";
 import { HTTPException } from "hono/http-exception";
-import { loggedIn, loggedInAndEligible } from "@server/middleware/auth";
+import { loggedInAndEligible } from "@server/middleware/auth";
 
 export const orderRoutes = new Hono<Env>()
 	.post(
@@ -216,7 +216,7 @@ export const orderRoutes = new Hono<Env>()
 				404: notFoundError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const orderId = c.req.param("orderId")
@@ -240,7 +240,7 @@ export const orderRoutes = new Hono<Env>()
 				401: unauthorizedError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 

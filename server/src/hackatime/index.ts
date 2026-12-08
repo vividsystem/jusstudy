@@ -97,7 +97,10 @@ class HackatimeOAuthClient {
 		return await this.makeRequest<ProjectsResponse>("authenticated/projects", accessToken, {
 			name: "hackatime.user.projects",
 			attributes: (b) => ({ "hackatime.user.projects.number": b.projects.length })
-		}, transformBase(params))
+		}, transformBase({
+			...params,
+			include_archived: params.include_archived !== undefined ? params.include_archived.toString() : "true"
+		}))
 	}
 
 	async latestHeartbeat(accessToken: string): BaseResponse<Heartbeat | null> {

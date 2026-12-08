@@ -1,17 +1,15 @@
 import db from "@server/db";
-import { projectLocks, projects, projectShips, projectStats, timeEntries, timeHackatimeLinks, timeShipSnapshots } from "@server/db/schema";
-import { and, desc, eq, getTableColumns, isNull } from "drizzle-orm";
+import { projectLocks, projects, projectShips, projectStats, timeEntries, timeShipSnapshots } from "@server/db/schema";
+import { and, desc, eq, getTableColumns, gt, isNull, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import { shipReviewsRoute } from "./reviews";
-import { singleProjectTime } from "@server/hackatime/client";
 import type { Env } from "..";
 import { getShipTime } from "@server/db/helpers/time";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { describeRoute } from "hono-openapi";
 import { NewShipResponseSchema, ProjectShipsResponseSchema, ShipByIdResponseSchema, UserShipsResponseSchema } from "@shared/validation";
-import { getHackatimeAccessToken } from "@server/lib/auth";
 import { notifyShipCreate } from "@server/lib/notify";
-import { loggedIn, loggedInAndEligible } from "@server/middleware/auth";
+import { loggedInAndEligible } from "@server/middleware/auth";
 import { HTTPException } from "hono/http-exception";
 
 export const shipsRoute = new Hono<Env>()
@@ -26,7 +24,7 @@ export const shipsRoute = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -61,7 +59,7 @@ export const shipsRoute = new Hono<Env>()
 				401: unauthorizedError,
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 
@@ -137,23 +135,6 @@ export const projectShipRoute = new Hono<Env>()
 					throw new HTTPException(400, { message: "This project has other unfinished ships" })
 				}
 
-				const links = await tx
-					.select({ htProjectId: timeHackatimeLinks.hackatimeProjectName })
-					.from(timeHackatimeLinks)
-					.where(eq(timeHackatimeLinks.projectId, id))
-
-				const token = await getHackatimeAccessToken(c.req.raw.headers)
-				if (!token) {
-					throw new HTTPException(400, { message: "Hackatime account needs to be linked!" })
-				}
-
-				const time = await singleProjectTime(token.accessToken, links.map((l) => l.htProjectId))
-				if (!time.ok) {
-					logger.error({ project, res_status: time.res?.status, res_type: time.res?.headers.get("Content-Type"), res_url: time.res?.url }, time.error)
-					throw new HTTPException(500, { message: "Hackatime fetching went wrong" })
-				}
-
-
 				const [lastEntry] = await tx
 					.select({ id: timeEntries.id })
 					.from(timeEntries)
@@ -165,6 +146,20 @@ export const projectShipRoute = new Hono<Env>()
 					throw new HTTPException(400, { message: "You need to have time logged to ship" })
 				}
 
+				const [timeSinceLastShip] = await tx
+					.select({ duration: sum(timeEntries.duration).mapWith(Number) })
+					.from(timeEntries)
+					.where(and(
+						lastShip ? gt(timeEntries.createdAt, lastShip.createdAt) : undefined,
+						eq(timeEntries.projectId, id)))
+					.orderBy(desc(timeEntries.createdAt))
+					.limit(1)
+				if (!timeSinceLastShip || timeSinceLastShip.duration > 0) {
+					throw new HTTPException(400, { message: "You need to have time logged to ship" })
+				}
+
+
+
 				const [ship] = await tx
 					.insert(projectShips)
 					.values({
@@ -172,7 +167,7 @@ export const projectShipRoute = new Hono<Env>()
 						state: "pre-initial"
 					}).returning()
 				if (!ship) {
-					logger.error({ time, projectId: id }, "Couldnt create ship")
+					logger.error({ projectId: id }, "Couldnt create ship")
 					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 
@@ -185,7 +180,7 @@ export const projectShipRoute = new Hono<Env>()
 				if (pStats.length == 0) {
 					await tx.insert(projectStats).values({ projectId: id })
 				} else {
-					//reset uncertainty -> multiplier instead of full-reset doesn't make sense as projects can only be reshipped once already below treshold and would therefore collapse to roughly the same sigma
+					//reset uncertainty -> multiplier instead of full-reset doesn't make sense as projects can only be reshipped once already below threshold and would therefore collapse to roughly the same sigma
 					await tx.update(projectStats).set({ sigma: 25 / 3, ordinal: pStats[0]!.mu - 3 * (25 / 3) }).where(eq(projectStats.projectId, id))
 				}
 
@@ -214,7 +209,7 @@ export const projectShipRoute = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const logger = c.get("logger")
 			const id = c.req.param("id")
@@ -251,7 +246,7 @@ export const projectShipRoute = new Hono<Env>()
 				401: unauthorizedError
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			return c.json({ message: "Currently disabled while we gather data to make payout amounts fair!" }, 400)
 			// const user = c.get("user")

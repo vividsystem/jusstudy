@@ -18,7 +18,7 @@ import z from "zod";
 import { notifyVotingFinished } from "@server/lib/notify";
 import { users } from "@server/db/schema";
 import { HTTPException } from "hono/http-exception";
-import { loggedIn } from "@server/middleware/auth";
+import { loggedInAndEligible } from "@server/middleware/auth";
 import { STAR_BUDGET } from "@shared/vars"
 
 const CANDIDATE_POOL_SIZE = 50;
@@ -39,7 +39,7 @@ export const voteRoute = new Hono<Env>()
 				201: successResponse(NewVoteRoundResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -129,7 +129,7 @@ export const voteRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", PublishVoteRequestSchema),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -290,7 +290,7 @@ export const voteRoute = new Hono<Env>()
 				200: successResponse(ActiveRoundResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -348,7 +348,7 @@ export const projectRatingsRoute = new Hono<Env>()
 				200: successResponse(ProjectRatingsResponseSchema)
 			}
 		}),
-		loggedIn,
+		loggedInAndEligible,
 		async (c) => {
 			const user = c.get("user")
 
