@@ -29,7 +29,7 @@ export const users = pgTable("users", {
 	verificationStatus: text("verification_status").notNull(),
 	slackId: text("slack_id").notNull(),
 	type: userType().default("participant").notNull(),
-	banned: boolean().default(false),
+	banned: boolean().default(false).notNull(),
 	coins: integer().notNull().default(0),
 	regionId: uuid().references(() => shopRegions.id),
 	searchVector: tsvector("search_vector")
