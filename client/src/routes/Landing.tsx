@@ -34,7 +34,7 @@ const LandingContent = () => (
 			A Hack Club <span>You Ship, We Ship</span> where students build projects that help with studying, focus, learning, or school life, and earn prizes for shipping real work.
 		</p>
 
-		<ul className="text-sm sm:text-md lg:text-2xl 2xl:text-3xl list-disc list-inside space-y-2 lg:space-y-4 font-bold text-[#282828]">
+		<ul className="text-sm sm:text-md lg:text-2xl 2xl:text-3xl list-disc list-inside font-bold text-[#282828]">
 			<li className="whitespace-normal">Build apps, tools, hardware, or experiments related to something you're studying</li>
 			<li className="whitespace-normal">Upload your project with a short write-up</li>
 			<li className="whitespace-normal">Earn prizes based on effort, creativity, and usefulness</li>
@@ -58,7 +58,7 @@ const LandingContent = () => (
 		</div>
 
 		<p className="text-sm sm:text-md lg:text-2xl 2xl:text-3xl font-bold opacity-80 text-[#282828]">
-			Run by students. Backed by <a href="https://hackclub.com" target="_blank" rel="noreferrer" className="underline hover:opacity-100 transition-opacity">Hack Club</a>
+			Run by students. Backed by Brendan at <a href="https://hackclub.com" target="_blank" rel="noreferrer" className="underline hover:opacity-100 transition-opacity">Hack Club</a>
 		</p>
 	</>
 );
@@ -144,17 +144,24 @@ function FAQ() {
 
 function Footer() {
 	return (
-		<footer className="relative h-fit w-full">
+		<footer className="relative h-fit w-full flex flex-col justify-end">
 			<img src="/ColorBanner_5.svg" alt="Banner" className="w-full h-auto block z-10 top-0 left-0 right-0" onContextMenu={(e) => e.preventDefault()} loading="lazy" />
-			<div className='flex flex-col items-center justify-end z-20 w-full h-full inset-0 absolute py-10 md:py-20'>
-				<h2 className="text-white lg:text-5xl py-2">Our staff</h2>
-				<div className="grid grid-flow-col-dense gap-4 px-4">
-					<img src="/signatures/michael.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
-					<img src="/signatures/Rishaan.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
-					<img src="/signatures/nok.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
-					<img src="/signatures/r.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
-					<img src="/signatures/aoishik.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
-					<img src="/signatures/vivid.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
+			<div className='flex flex-col items-center justify-center z-20 w-full h-1/2 top-1/2 absolute p-4 gap-8'>
+				<div>
+					<h2 className="text-white lg:text-5xl py-2 text-left w-full">Our staff</h2>
+					<div className="grid grid-flow-col-dense items-center gap-4 px-4">
+						<img src="/signatures/michael.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
+						<img src="/signatures/Rishaan.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
+						<img src="/signatures/nok.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
+						<img src="/signatures/aoishik.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
+						<img src="/signatures/vivid.webp" alt='signature' className="max-h-30 w-auto object-contain self-start" loading="lazy" />
+					</div>
+				</div>
+
+				<div className="flex flex-row gap-4 text-beige">
+					<a href="https://hackclub.com/privacy-and-terms" className="underline hover:opacity-100 transition-opacity">Terms & Privacy Policy</a>
+					<a href="https://forms.hackclub.com/bounty" className="underline hover:opacity-100 transition-opacity">Fulfillment bounty</a>
+					<a href="https://security.hackclub.com/" className="underline hover:opacity-100 transition-opacity">Security</a>
 				</div>
 			</div>
 		</footer>
@@ -189,7 +196,7 @@ export default function Component() {
 				)}
 
 				<div className="left-0 w-full pointer-events-none">
-					<div className="pointer-events-auto flex flex-col w-5/6 mx-auto mt-24 sm:mt-48 lg:mt-42 2xl:mt-72 gap-6 lg:gap-8 2xl:gap-10">
+					<div className="pointer-events-auto flex flex-col w-5/6 mx-auto mt-24 sm:mt-48 lg:mt-30 2xl:mt-72 gap-4 2xl:gap-10">
 						<LandingContent />
 					</div>
 				</div>
