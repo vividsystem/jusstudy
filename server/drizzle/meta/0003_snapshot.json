@@ -1057,7 +1057,16 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "projects_id_creatorId_uq": {
+          "name": "projects_id_creatorId_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "creatorId"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2067,8 +2076,8 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "time_hackatime_links_projectId_userId_projects_id_id_fk": {
-          "name": "time_hackatime_links_projectId_userId_projects_id_id_fk",
+        "time_hackatime_links_projectId_userId_projects_id_creatorId_fk": {
+          "name": "time_hackatime_links_projectId_userId_projects_id_creatorId_fk",
           "tableFrom": "time_hackatime_links",
           "tableTo": "projects",
           "columnsFrom": [
@@ -2077,7 +2086,7 @@
           ],
           "columnsTo": [
             "id",
-            "id"
+            "creatorId"
           ],
           "onDelete": "no action",
           "onUpdate": "cascade"

@@ -1,4 +1,4 @@
-import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { relations, sql } from "drizzle-orm";
 import { shopOrders } from "./shop";
@@ -21,7 +21,9 @@ export const projects = pgTable("projects", {
 	category: categoryEnum().notNull(),
 	totalTime: integer().default(0).notNull(), // cache for aggregate sum in time entries
 	creatorId: text().references(() => users.id, { onDelete: "cascade" }).notNull()
-})
+}, (table) => [
+	unique("projects_id_creatorId_uq").on(table.id, table.creatorId)
+])
 
 export const projectsRelations = relations(projects, ({ many }) => ({
 	devlogs: many(devlogs),
