@@ -45,7 +45,7 @@ export class FraudReviewResponseError extends Error {
 	}
 }
 
-export async function postFraudReviewRequest(body: FraudRequestBody) {
+export async function postFraudReviewRequest(_body: FraudRequestBody) {
 	throw new Error("Not migrated yet")
 	// return withSpan(externalTracer, SpanKind.CLIENT, "post_fraud_request", async (span) => {
 	// 	const res = await fetch(`https://telescreen.hackclub.com/api/v1/ysws/projects`, {
@@ -75,7 +75,7 @@ export async function postFraudReviewRequest(body: FraudRequestBody) {
 }
 
 
-export async function requestFraudReview(shipId: string, projectId: string, tx: QueryObject) {
+export async function requestFraudReview(_shipId: string, _projectId: string, _tx: QueryObject) {
 	throw new Error("Not migrated yet")
 	// 	const [fraudReviewInfo] = await tx.select({
 	// 		submitter: {

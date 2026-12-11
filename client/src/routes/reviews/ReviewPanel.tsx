@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { client } from "@client/lib/api-client";
-import type { ProjectCategories, ProjectShipStatus } from "@server/db/schema";
+import type { ProjectCategories, ProjectShipStatus } from "@server/services/db/schema";
 import { Search, X } from "lucide-react";
 import type { InferResponseType } from "hono";
 import { PreviewReviewCard, CardSkeleton } from "@client/components/reviews/ReviewCard";

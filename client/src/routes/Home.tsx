@@ -2,7 +2,7 @@ import { Navigate } from "react-router"
 import { useUser } from "@client/lib/useUser"
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { client } from "@client/lib/api-client";
-import type { ProjectShipStatus } from "@server/db/schema";
+import type { ProjectShipStatus } from "@server/services/db/schema";
 import { queryClient } from "@client/lib/query-client";
 import { timeAgo } from "@client/lib/time";
 import { Ship } from "lucide-react";

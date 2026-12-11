@@ -5,7 +5,7 @@ import type { client } from "@client/lib/api-client";
 import Button from "@client/components/Button"
 import Link from "@client/components/Link"
 import { Avatar } from "@client/components/UserIcon"
-import { ProjectCateogryBadge, ShipStateBadge, BadgeSkeleton } from "./Badges";
+import { ProjectCategoryBadge, ShipStateBadge, BadgeSkeleton } from "./Badges";
 
 
 
@@ -52,7 +52,7 @@ export default function ReviewCard({ ship, project, creator }: ReviewProjectCard
 			<div className="flex gap-2">
 				<h2 className="text-dark-red text-3xl font-bold">{project.name}</h2>
 				<ShipStateBadge status={ship.state} />
-				<ProjectCateogryBadge category={project.category} />
+				<ProjectCategoryBadge category={project.category} />
 			</div>
 			<div className="flex gap-2 items-center text-xl">
 				<span>by</span>
@@ -129,7 +129,7 @@ export function PreviewReviewCard({ ship, project }: Omit<ReviewProjectCardProps
 						<p>shipped <span className="font-bold">{timeAgo(ship.createdAt)}</span></p>
 					</div>
 					<ShipStateBadge status={ship.state} />
-					<ProjectCateogryBadge category={project.category} />
+					<ProjectCategoryBadge category={project.category} />
 				</div>
 				<div className="flex gap-2">
 				</div>

@@ -25,9 +25,9 @@ export function ShipStateBadge(props: { status: ProjectShipStatus }) {
 }
 
 
-export function ProjectCateogryBadge(props: { category: ProjectCategories }) {
-	return (<span className={`${CATEGORY_META[props.category].className} px-2 py-1 rounded-2xl border-2 h-fit`}>
-		{CATEGORY_META[props.category].label}
+export function ProjectCategoryBadge(props: { category: ProjectCategories }) {
+	return (<span className={`${CATEGORY_META[props.category]!.className} px-2 py-1 rounded-2xl border-2 h-fit`}>
+		{CATEGORY_META[props.category]!.label}
 	</span>)
 }
 
