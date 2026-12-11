@@ -5,7 +5,7 @@ A study focused [YSWS](https://ysws.hackclub.com/)
 
 
 ## Service architecure
-![Jus'Study Service Architecture Flow Diagram](media/jusstudy_service_architecture.png)
+![Jus'Study Service Architecture Flow Diagram](media/service_architecture.png)
 
 ## How it works
 ### Project phases/flow
