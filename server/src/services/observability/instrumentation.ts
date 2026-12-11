@@ -3,7 +3,7 @@ import { PeriodicExportingMetricReader } from "@opentelemetry/sdk-metrics"
 import { defaultResource, resourceFromAttributes } from "@opentelemetry/resources"
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto"
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-proto"
-import { ENV } from "./lib/config"
+import { ENV } from "@server/lib/config"
 
 export const metricReader = new PeriodicExportingMetricReader({
 	exporter: new OTLPMetricExporter({

@@ -1,7 +1,7 @@
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
-import { ENV } from "./config"
-import { externalTracer, withSpan } from "."
-import { externalServiceFailures } from "./metrics"
+import { ENV } from "@server/lib/config"
+import { externalTracer, withSpan } from "@server/services/observability"
+import { externalServiceFailures } from "@server/services/observability/metrics"
 
 // https://fastapi.tiangolo.com/tutorial/handling-errors/#the-resulting-response
 interface BotErrorType {

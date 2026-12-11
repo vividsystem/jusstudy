@@ -1,14 +1,14 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
-import db from "@server/db";
-import { projectReviews, projects, projectShips, projectLocks, type ProjectCategories, users } from "@server/db/schema";
+import db from "@server/services/db";
+import { projectReviews, projects, projectShips, projectLocks, type ProjectCategories, users } from "@server/services/db/schema";
 import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { NewReviewSchema, LockReviewSchema, PendingShipsResponseSchema, ProjectReviewsResponseSchema, ShipReviewsResponseSchema } from "@shared/validation"
 import { Hono } from "hono";
 import { bumpStatus } from "@server/lib/ships";
 import type { Env } from "..";
-import { getCurrentShipTime } from "@server/db/helpers/time";
+import { getCurrentShipTime } from "@server/services/db/helpers/time";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
-import { notifyReviewAccept, notifyReviewReject } from "@server/lib/notify";
+import { notifyReviewAccept, notifyReviewReject } from "@server/services/slack/notify";
 import { HTTPException } from "hono/http-exception";
 import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
 

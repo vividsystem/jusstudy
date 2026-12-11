@@ -1,4 +1,4 @@
-import "./instrumentation"; // keep this in the first line. DO NOT MOVE
+import "@server/services/observability/instrumentation"; // keep this in the first line. DO NOT MOVE
 import { Hono } from "hono";
 import { Scalar } from "@scalar/hono-api-reference";
 import { cors } from "hono/cors";
@@ -22,9 +22,10 @@ import { ENV } from "@server/lib/config";
 import { httpInstrumentationMiddleware } from "@hono/otel"
 import { trace } from "@opentelemetry/api"
 import { logger as rootLogger } from "./logger"
-import seed from "./db/seed";
-import db from "./db";
+import seed from "@server/services/db/seed";
+import db from "@server/services/db";
 import { startBackgroundWorkers } from "./lib/workers";
+import integrationsRoute from "./routes/integrations";
 
 
 export type Env = {
@@ -84,6 +85,7 @@ const app = new Hono<Env>().basePath("/api")
 	.route("/vote", voteRoute)
 	.route("/admin", adminRoute)
 	.route("/devlogs", devlogsRoute)
+	.route("/integrations", integrationsRoute)
 app.get("/openapi", openAPIRouteHandler(app, {
 	documentation: {
 		info: {

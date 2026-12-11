@@ -1,12 +1,12 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
-import db from "@server/db";
-import { devlogAttachments, devlogs, projects, timeEntries, timeHackatimeLinks, users } from "@server/db/schema";
-import { singleProjectTime } from "@server/hackatime/client";
+import db from "@server/services/db";
+import { devlogAttachments, devlogs, projects, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema";
+import { singleProjectTime } from "@server/services/hackatime/client";
 import { DevlogResponseSchema, NewDevlogRequestSchema, NewDevlogResponseSchema, RecentDevlogsResponseSchema } from "@shared/validation";
 import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from "..";
-import { uploadDevlogAttachmentToCDN, validImageFormats } from "@server/lib/cdn";
+import { uploadDevlogAttachmentToCDN, validImageFormats } from "@server/services/cdn";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import z from "zod";

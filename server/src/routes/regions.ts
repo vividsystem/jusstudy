@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { validator as zValidator } from "hono-openapi"
 import type { Env } from "..";
-import db from "@server/db";
+import db from "@server/services/db";
 import { describeRoute } from "hono-openapi";
 import { internalServerError, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { NewRegionResponseSchema, NewRegionRequestSchema, RegionsByIdResponseSchema, RegionsResponseSchema, RegionalItemsResponseSchema, RegionalItemByIdResponseSchema } from "@shared/validation";
-import { regionalItemAvailabilities, shopItems, shopRegions } from "@server/db/schema";
+import { regionalItemAvailabilities, shopItems, shopRegions } from "@server/services/db/schema";
 import { and, eq, getTableColumns } from "drizzle-orm";
 import { loggedInAsType } from "@server/middleware/auth";
 

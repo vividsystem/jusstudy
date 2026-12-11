@@ -1,13 +1,13 @@
-import db from "@server/db";
+import db from "@server/services/db";
 import { Hono } from "hono";
 import { describeRoute, validator as zValidator } from "hono-openapi"
-import { projectLocks, projects, projectShips, timeEntries, timeHackatimeLinks } from "@server/db/schema";
+import { projectLocks, projects, projectShips, timeEntries, timeHackatimeLinks } from "@server/services/db/schema";
 import { and, desc, eq, getTableColumns, isNull, notInArray } from "drizzle-orm";
 import { HackatimeLinkRequestSchema, NewProjectRequestSchema, UpdateProjectRequestSchema, ProjectsResponseSchema, LocksResponseSchema, ProjectByIdResponseSchema, LocksByProjectIdResponseSchema, ActiveProjectLockResponseSchema, NewProjectResponseSchema, UpdateProjectResponseSchema } from "@shared/validation";
 import { projectDevlogsRoute } from "./devlogs";
 import { projectShipRoute } from "./ships";
 import { projectReviewsRoute } from "./reviews";
-import { singleProjectTime } from "@server/hackatime/client";
+import { singleProjectTime } from "@server/services/hackatime/client";
 import type { Env } from "..";
 import { projectRatingsRoute } from "./vote";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
@@ -17,7 +17,7 @@ import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import { z } from "zod";
-import { uploadProjectBannerToCDN, validImageFormats } from "@server/lib/cdn";
+import { uploadProjectBannerToCDN, validImageFormats } from "@server/services/cdn";
 
 
 export const projectsRoute = new Hono<Env>()

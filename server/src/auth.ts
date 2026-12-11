@@ -1,9 +1,9 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { genericOAuth } from "better-auth/plugins";
-import db from "./db";
-import { accounts, sessions, users, userStats, verifications } from "./db/schema";
-import { getSlackUserInformation } from "./lib/slack";
+import db from "@server/services/db";
+import { accounts, sessions, users, userStats, verifications } from "@server/services/db/schema";
+import { getSlackUserInformation } from "@server/services/slack";
 import { ENV } from "@server/lib/config";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { userTypeValues } from "@shared/vars";
