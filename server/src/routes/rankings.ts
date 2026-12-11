@@ -1,5 +1,5 @@
-import db from "@server/db";
-import { projectLocks, projects, projectStats, users } from "@server/db/schema";
+import db from "@server/services/db";
+import { projectLocks, projects, projectStats, users } from "@server/services/db/schema";
 import { and, avg, count, desc, eq, getTableColumns, isNull, ne, notExists, sql, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from "..";

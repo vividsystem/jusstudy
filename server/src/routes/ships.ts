@@ -1,14 +1,14 @@
-import db from "@server/db";
-import { projectLocks, projects, projectShips, projectStats, timeEntries, timeShipSnapshots } from "@server/db/schema";
+import db from "@server/services/db";
+import { projectLocks, projects, projectShips, projectStats, timeEntries, timeShipSnapshots } from "@server/services/db/schema";
 import { and, desc, eq, getTableColumns, gt, isNull, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import { shipReviewsRoute } from "./reviews";
 import type { Env } from "..";
-import { getShipTime } from "@server/db/helpers/time";
+import { getShipTime } from "@server/services/db/helpers/time";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { describeRoute } from "hono-openapi";
 import { NewShipResponseSchema, ProjectShipsResponseSchema, ShipByIdResponseSchema, UserShipsResponseSchema } from "@shared/validation";
-import { notifyShipCreate } from "@server/lib/notify";
+import { notifyShipCreate } from "@server/services/slack/notify";
 import { loggedInAndEligible } from "@server/middleware/auth";
 import { HTTPException } from "hono/http-exception";
 

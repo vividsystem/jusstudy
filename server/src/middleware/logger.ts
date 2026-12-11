@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 import { logger } from "../logger";
-import type { Env } from "..";
+import type { Env } from "@server/index"
 
 export const requestLogger = (): MiddlewareHandler<Env> => {
 	return async (c, next) => {

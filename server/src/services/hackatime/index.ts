@@ -1,8 +1,8 @@
-import { externalTracer, withSpan } from "@server/lib";
+import { externalTracer, withSpan } from "@server/services/observability";
 import { transformBase, type HoursParams, type ProjectsParams } from "./types/params";
 import type { HoursResponse, UserInfoResponse, StreakResponse, ProjectsResponse, LatestHeartbeatResponse, BaseResponse, Heartbeat } from "./types/responses";
 import { SpanKind, SpanStatusCode, type Attributes } from "@opentelemetry/api";
-import { externalServiceFailures } from "@server/lib/metrics";
+import { externalServiceFailures } from "@server/services/observability/metrics";
 
 interface SpanConfig<A extends object> {
 	name: string,

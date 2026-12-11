@@ -1,4 +1,4 @@
-import type { ProjectShipStatus } from "@server/db/schema";
+import type { ProjectShipStatus } from "@server/services/db/schema";
 
 export function bumpStatus(shipState: ProjectShipStatus): ProjectShipStatus {
 	switch (shipState) {

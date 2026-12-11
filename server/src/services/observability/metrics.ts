@@ -1,6 +1,6 @@
 import { metrics } from "@opentelemetry/api";
-import db from "@server/db";
-import { joeFraudReviews, projectShips } from "@server/db/schema";
+import db from "@server/services/db";
+import { joeFraudReviews, projectShips } from "@server/services/db/schema";
 import { logger } from "@server/logger";
 import { and, count, eq, isNull } from "drizzle-orm";
 

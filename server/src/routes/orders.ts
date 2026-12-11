@@ -3,10 +3,10 @@ import type { Env } from "..";
 import { Hono } from "hono";
 import { successResponse, messageResponse, unauthorizedError, missingPermissionsError, internalServerError, notFoundError } from "@server/lib/responses";
 import { OrderByIdResponseSchema, PlaceOrderRequest, PlaceOrderResponseSchema, UserOrdersResponseSchema } from "@shared/validation";
-import db from "@server/db";
-import { addresses, itemVariants, orderVariantSelection, shopItemOptions, shopItems, shopOrders, shopRegions, users, regionalItemAvailabilities, regionalItemVariantAvailabilities } from "@server/db/schema";
+import db from "@server/services/db";
+import { addresses, itemVariants, orderVariantSelection, shopItemOptions, shopItems, shopOrders, shopRegions, users, regionalItemAvailabilities, regionalItemVariantAvailabilities } from "@server/services/db/schema";
 import { and, count, desc, eq, getTableColumns, gte, inArray, sql } from "drizzle-orm";
-import { notifyOrderCreated } from "@server/lib/notify";
+import { notifyOrderCreated } from "@server/services/slack/notify";
 import { HTTPException } from "hono/http-exception";
 import { loggedInAndEligible } from "@server/middleware/auth";
 

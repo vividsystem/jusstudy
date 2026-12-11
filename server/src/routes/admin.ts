@@ -1,5 +1,5 @@
-import db from "@server/db";
-import { projectShips } from "@server/db/schema";
+import db from "@server/services/db";
+import { projectShips } from "@server/services/db/schema";
 import { avg, count, max, min, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from ".."

@@ -1,7 +1,7 @@
-import db from "@server/db";
-import { joeFraudReviews, projectShips } from "@server/db/schema";
+import db from "@server/services/db";
+import { joeFraudReviews, projectShips } from "@server/services/db/schema";
 import { eq, isNull } from "drizzle-orm";
-import { requestFraudReview } from "./joe";
+import { requestFraudReview } from "@server/services/fraud";
 import { logger } from "@server/logger";
 
 async function retryFailedFraudRequest() {

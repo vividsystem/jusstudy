@@ -1,7 +1,7 @@
 import type { TypedResponse } from "hono"
 import { createMiddleware } from "hono/factory"
 import type { Env } from ".."
-import type { UserType } from "@server/db/schema"
+import type { UserType } from "@server/services/db/schema"
 import type { User } from "better-auth"
 
 

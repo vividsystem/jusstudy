@@ -1,5 +1,5 @@
-import { externalTracer, withSpan } from "."
-import { ENV } from "./config"
+import { externalTracer, withSpan } from "@server/services/observability"
+import { ENV } from "@server/lib/config"
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
 
 const HACKCLUB_CDN_URL = "https://cdn.hackclub.com"

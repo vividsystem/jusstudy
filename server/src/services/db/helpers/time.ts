@@ -1,4 +1,4 @@
-import { type QueryObject } from "@server/db"
+import { type QueryObject } from "@server/services/db"
 import { projectShips, timeEntries } from "../schema"
 import { and, desc, eq, gt, lt, ne, or, sum } from "drizzle-orm"
 import type { HelperCfg } from "@server/lib"
