@@ -9,6 +9,7 @@ services:
     environment:
       - GRAFANA_LOKI_URL=http://loki:3100
       - BOT_HOST=http://emi:8000
+      - REDIS_URL=redis://default@redis:6379/0
     networks:
       - public
       - backend
@@ -18,6 +19,11 @@ services:
       - grafana
       - emi
       - postgres
+      - redis
+  redis:
+    image: redis:8.12.2-alpine
+    networks:
+      - backend
   postgres:
     image: postgres:18-alpine
     environment:

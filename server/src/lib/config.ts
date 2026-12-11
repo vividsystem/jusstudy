@@ -22,7 +22,15 @@ const envSchema = z.object({
 	LOG_LEVEL: logLevelSchema.default(process.env.NODE_ENV === "development" ? "debug" : "info"),
 	OTEL_SERVICE_NAME: z.string().nonempty().optional().default("jusstudy-server"),
 	OTEL_EXPORTER_OTLP_ENDPOINT: z.url(),
-	OTEL_RESOURCE_ATTRIBUTES: z.string().nonempty().optional().default(process.env.NODE_ENV === "development" ? "deployment.environment.name=development" : "deployment.environment.name=production").transform((attrs) => Object.fromEntries(attrs.split(",").map(att => att.split("="))) as Record<string, string>)
+	OTEL_RESOURCE_ATTRIBUTES: z.string().nonempty().optional().default(process.env.NODE_ENV === "development" ? "deployment.environment.name=development" : "deployment.environment.name=production").transform((attrs) => Object.fromEntries(attrs.split(",").map(att => att.split("="))) as Record<string, string>),
+	RATE_LIMIT_SHORT_WINDOW_DURATION: z.number().positive().default(60),
+	RATE_LIMIT_LONG_WINDOW_DURATION: z.number().positive().default(3600),
+	RATE_LIMIT_USER_SHORT_WINDOW_HITS: z.number().positive().default(60),
+	RATE_LIMIT_USER_LONG_WINDOW_HITS: z.number().positive().default(940),
+	RATE_LIMIT_IP_SHORT_WINDOW_HITS: z.number().positive().default(10),
+	RATE_LIMIT_IP_LONG_WINDOW_HITS: z.number().positive().default(60),
+	REDIS_URL: z.url()
+
 });
 
 type Env = z.infer<typeof envSchema>;

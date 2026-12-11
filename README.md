@@ -8,15 +8,32 @@ A study focused [YSWS](https://ysws.hackclub.com/)
 ![Jus'Study Service Architecture Flow Diagram](media/jusstudy_service_architecture.png)
 
 ## How it works
-1. A user creates a project
-it then ties hackatime projects to the jusstudy project
--> hackatime tracks time
-2. user submits "a ship"
--> version submitted gets reviewed, if denied the user has the option to reship, otherwise:
-3. voting
-This YSWS uses [Weng-Ling Baysian Ranking (similar to TrueSkill but faster)](https://www.csie.ntu.edu.tw/~cjlin/papers/online_ranking/online_journal.pdf) to rank projects.
-after enough votes a project then receives a coin multiplier based on quality
-4. reship...
+### Project phases/flow
+1. A user registers a project (software/hardware/...)
+(linked hackatime projects are used to track the time)
+
+2. user "ships"/submits project for review
+**Ship starts here**
+    - approved if a project is functional and adheres to the rules of submission -> project gets bumped into "voting phase"
+    - on rejection users can resubmit with changes -> **Ship fails**
+3. Voting
+    - A user is presented with 4 projects (a voting round). Each project can be given a score from 0 to 20. The sum of all scores is fixed each round
+    - ranking is done using the [Weng-Ling Baysian Ranking Algorithm](https://www.csie.ntu.edu.tw/~cjlin/papers/online_ranking/online_journal.pdf).
+    - once the certainty increases to a certain treshold the project gets passed into the next phase 
+4. Fraud review
+    - projects are reviewed externally to ensure everyone has actual done the work they claim
+5. Pre-Payout (users have to vote themselves to unlock their payouts)
+6. Reship...
+
+### Rate limiting
+This project uses 2 fixed windows per user/ip.
+Users have one short window (to prevent bursts) and a
+long window.
+The long window (by default) is 1h long and allows 940 requests (i.e. 16 requests/min on average).
+The short window (by default) is 60s long and allows 60 requests (i.e. 60 requests/min on average). This ways we regulate how big bursts can be.
+For unauthenticated users the windows are IP-based instead of userId based and drastically lower.
+
+
 
 ## Setup
 see [SETUP.md](./SETUP.md)

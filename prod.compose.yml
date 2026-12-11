@@ -13,6 +13,7 @@ services:
       - DB_HOST=postgres
       - DB_NAME=jusstudy
       - DB_PASSWORD_FILE=/run/secrets/pg_app_password
+      - REDIS_URL=redis://default@redis:6379/0
     networks:
       - public
       - backend
@@ -24,6 +25,11 @@ services:
       - grafana
       - postgres
       - emi
+      - redis
+  redis:
+    image: redis:8.12.2-alpine
+    networks:
+      - backend
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
