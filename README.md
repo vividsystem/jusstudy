@@ -33,6 +33,17 @@ The long window (by default) is 1h long and allows 940 requests (i.e. 16 request
 The short window (by default) is 60s long and allows 60 requests (i.e. 60 requests/min on average). This ways we regulate how big bursts can be.
 For unauthenticated users the windows are IP-based instead of userId based and drastically lower.
 
+### Time tracking
+We use [Hackatime](https://hackatime.hackclub.com) to track the raw coding time for each project. \\
+As reviewers should have the ability to subtract hours, if they deem them inflated, there was a need for seperate time keeping.
+There are "time entries" now. 
+![Jus'Study time summation](media/timeentries_sum.png)
+"Hackatime tracked time" or raw time is used as a timestamp for each entry. All entries also have a duration. This is the
+time that was logged or subtracted with the entry.
+![Jus'Study Ship Timeline for Tracked Time](media/counted_time_ships.png)
+The devlogs preceding ship creation (and succeeding the previous ship; if there is any) get summed. As time deflation happens during the review process **after** a project is shipped, time entries that deflate time are only counted **after** the ship creation.
+
+
 
 
 ## Setup
