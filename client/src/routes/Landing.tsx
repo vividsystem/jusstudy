@@ -10,15 +10,15 @@ import { useSearchParams } from "react-router";
 import colorBanner1 from "@client/assets/ColorBanner_1.svg";
 
 const rewardItems = [
-	{ src: "/reward/book.webp", label: "Book Grant" },
+	{ src: "/reward/book.webp", label: "Books' Grant" },
 	{ src: "/reward/chair.webp", label: "Office Chair" },
 	{ src: "/reward/domain.webp", label: "Domain Grant" },
-	{ src: "/reward/macbook.webp", label: "Laptop Grant" },
+	{ src: "/reward/macbook.webp", label: "Laptop" },
 	{ src: "/reward/notebook.webp", label: "Notebook" },
 	{ src: "/reward/rubberduck.webp", label: "Rubber Duck" },
-	{ src: "/reward/stationary.webp", label: "Stationery Grant" },
-	{ src: "/reward/apple-pencil.webp", label: "Stylus Grant" },
-	{ src: "/reward/ipad.webp", label: "Tablet Grant" },
+	{ src: "/reward/stationary.webp", label: "Stationery" },
+	{ src: "/reward/apple-pencil.webp", label: "Stylus" },
+	{ src: "/reward/ipad.webp", label: "Tablet" },
 	{ src: "/reward/codecrafters.webp", label: "Code Crafters Membership" },
 ] as const;
 
@@ -131,7 +131,7 @@ function FAQ() {
 				</p>)} />
 				<FAQSection question="How much does it cost?" answer={(<p>100% free - all the prizes are donated to us or paid for by us! (customs might occur)</p>)} />
 				<FAQSection question="Am I eligible to participate?" answer={(<p>Jus'STUDY is for high schoolers! You need to be 13-18 years old to participate.</p>)} />
-				<FAQSection question="When will this end?" answer={(<p>Jus'STUDY will run until the 20th of April 2026</p>)} />
+				<FAQSection question="When will this end?" answer={(<p>This info will be released soon. Stay Tuned!</p>)} />
 				<FAQSection question="I am a beginner can I still participate?" answer={(<p>Yes! We also have guides available to help you learn new topics</p>)} />
 				<FAQSection question="How will I track my time?" answer={(<div>We use <a href="https://hackatime.hackclub.com/" className="underline underline-offset-2">Hackatime</a>.</div>)} />
 				<FAQSection question="What is HackClub?" answer={(<p>Hack Club is a 501(c)(3) nonprofit and network of 60k+ technical high schoolers.</p>)} />
