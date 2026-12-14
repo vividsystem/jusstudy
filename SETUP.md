@@ -1,5 +1,5 @@
 # Setup 
-## Local Build
+## Local Build / **Development**
 1. Clone the repo (yeah obviously)
 ```bash
 git clone --recurse-submodules https://github.com/vividsystem/jusstudy.git
