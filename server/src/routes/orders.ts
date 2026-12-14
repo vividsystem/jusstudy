@@ -59,7 +59,7 @@ export const orderRoutes = new Hono<Env>()
 				return c.json({ message: "Region not found" }, 404)
 			}
 
-			const { placedOrder, item, cost } = await db.transaction(async (tx) => {
+			const { placedOrder, item } = await db.transaction(async (tx) => {
 				const [item] = await tx
 					.select({
 						...getTableColumns(shopItems),
@@ -160,7 +160,7 @@ export const orderRoutes = new Hono<Env>()
 						orderNotes: data.orderNotes
 					}).returning()
 				if (!placedOrder) {
-					logger.error({ userId: user.id, data, cost, item, variants }, "Couldnt place order")
+					logger.error({ userId: user.id, data, item, variants }, "Couldnt place order")
 					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 
@@ -169,17 +169,17 @@ export const orderRoutes = new Hono<Env>()
 				if (opts.length !== 0) {
 					const selection = await tx.insert(orderVariantSelection).values(opts).returning()
 					if (selection.length == 0) {
-						logger.error({ userId: user.id, data, cost, item, variants, placedOrder }, "Couldnt make variant selection")
+						logger.error({ userId: user.id, data, item, variants, placedOrder }, "Couldnt make variant selection")
 						throw new HTTPException(500, { message: "Something went wrong" })
 					}
 				}
 
 				const [charged] = await tx
 					.update(users)
-					.set({ coins: sql`${users.coins} - ${cost}` })
+					.set({ coins: sql`${users.coins} - ${totalCost}` })
 					.where(and(
 						eq(users.id, u.id),
-						gte(users.coins, cost)
+						gte(users.coins, totalCost)
 					))
 					.returning({ id: users.id })
 				if (!charged) {
@@ -199,7 +199,7 @@ export const orderRoutes = new Hono<Env>()
 						throw new HTTPException(400, { message: "Order too large" })
 					}
 				}
-				return { placedOrder, item, cost }
+				return { placedOrder, item, totalCost }
 			})
 
 			const res = await notifyOrderCreated({
@@ -207,10 +207,10 @@ export const orderRoutes = new Hono<Env>()
 				orderId: placedOrder.id,
 				itemName: item.name,
 				quantity: placedOrder.quantity,
-				cost
+				cost: placedOrder.totalPrice
 			})
 			if (!res.ok) {
-				logger.warn({ orderId: placedOrder.id, res, userId: user.id }, "notificaton order creation failed")
+				logger.warn({ orderId: placedOrder.id, res, userId: user.id }, "notification order creation failed")
 			}
 
 			return c.json({ order: placedOrder }, 201)
