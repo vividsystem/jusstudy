@@ -1,112 +1,76 @@
+import { createHash } from "node:crypto"
 import { externalTracer, withSpan } from "@server/services/observability"
 import { ENV } from "@server/lib/config"
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
+import { S3Client } from "bun"
 
-const HACKCLUB_CDN_URL = "https://cdn.hackclub.com"
-
-interface CDNFile {
-	id: string
-	filename: string,
-	size: number,
-	content_type: string
-	url: string
-	created_at: string
-}
+const s3 = new S3Client({
+	region: ENV.AWS_DEFAULT_REGION,
+	endpoint: ENV.AWS_ENDPOINT_URL_S3,
+	accessKeyId: ENV.AWS_ACCESS_KEY_ID,
+	secretAccessKey: ENV.AWS_SECRET_ACCESS_KEY
+})
 
 export function validImageFormats(files: File[]) {
 	const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp"]
 	return !files.some((f) => !ALLOWED_TYPES.includes(f.type))
 }
 
-const uploadSingleFile = async (file: File, spanName: string) => {
+export function publicUrl(name: string) {
+	const path = name.split("/").map(encodeURIComponent).join("/");
+	return `${ENV.CDN_PUBLIC_ENDPOINT.replace(/\/$/, "")}/${path}`;
+}
+
+const uploadSingleFile = async (file: File, name: string, spanName: string) => {
 	return withSpan(externalTracer, SpanKind.CLIENT, spanName, async (span) => {
-		const form = new FormData();
-		form.append("file", file);
-
-		const REQ_URL = `${HACKCLUB_CDN_URL}/api/v4/upload`
-		const res = await fetch(REQ_URL, {
-			method: "POST",
-			headers: {
-				"Authorization": `Bearer ${ENV.HACKCLUB_CDN_API_KEY}`
-			},
-			body: form,
+		const bytes = await s3.file(name, { type: file.type }).write(file, {
+			partSize: 8 * 1024 * 1024,
+			queueSize: 4,
+			retry: 3,
 		});
-
-		span.setAttributes({ "peer.service": "cdn", "http.response.status_code": res.status })
-		if (!res.ok) {
-			const err = res.headers.get("Content-Type")?.includes("application/json") ? await res.json() : await res.text();
+		if (bytes != file.size) {
 			span.setAttributes({
 				"request.file.type": file.type,
 				"request.file.name": file.name,
-				"response.err": JSON.stringify(err)
 			})
 			span.setStatus({ code: SpanStatusCode.ERROR })
-
-			throw new Error(JSON.stringify({
-				message: "Devlog attachment upload failed",
-				res: {
-					status: res.status,
-					body: err,
-					headers: res.headers
-				}
-			}));
+			throw new Error(JSON.stringify({ message: "Not enough bytes written", expected: file.size, actual: bytes }))
 		}
-		const data = await res.json();
+		span.setAttributes({ "peer.service": "cdn" })
+
 		span.setStatus({ code: SpanStatusCode.OK })
-		return data as CDNFile
+		return { name, bytes, url: publicUrl(name) }
 	})
 }
 
 
 export async function uploadDevlogAttachmentToCDN(files: File[]) {
-	return withSpan(externalTracer, SpanKind.CLIENT, "cdn.upload_devlog_attachment", async (span) => {
-		let responses: CDNFile[] = [];
-		for (const file of files) {
-
-
-			const form = new FormData();
-			form.append("file", file);
-
-			const REQ_URL = `${HACKCLUB_CDN_URL}/api/v4/upload`
-			const res = await fetch(REQ_URL, {
-				method: "POST",
-				headers: {
-					"Authorization": `Bearer ${ENV.HACKCLUB_CDN_API_KEY}`
-				},
-				body: form,
-			});
-
-			span.setAttributes({ "peer.service": "cdn", "http.response.status_code": res.status })
-			if (!res.ok) {
-				const err = res.headers.get("Content-Type")?.includes("application/json") ? await res.json() : await res.text();
-				span.setAttributes({
-					"request.file.type": file.type,
-					"request.file.name": file.name,
-					"response.err": JSON.stringify(err)
-				})
-				span.setStatus({ code: SpanStatusCode.ERROR })
-
-				throw new Error(JSON.stringify({
-					message: "Devlog attachment upload failed",
-					res: {
-						status: res.status,
-						body: err,
-						headers: res.headers
-					}
-				}));
-			}
-			const data = await res.json();
-			responses.push(data as CDNFile)
-		}
-		span.setStatus({ code: SpanStatusCode.OK })
-		return responses
-	})
+	return uploadMultipleFiles(files, "da_")
 }
 
+export async function uploadMultipleFiles(files: File[], keyPrefix: string, concurrency = 4) {
+	const results: { name: string; bytes: number, url: string }[] = new Array(files.length);
+	let next = 0;
+
+	async function worker() {
+		while (next < files.length) {
+			const i = next++;
+			const checksum = await makeFileChecksum(files[i]!)
+			results[i] = await uploadSingleFile(files[i]!, `${keyPrefix}${checksum}`, "cdn.upload_devlog_attachment")
+		}
+	}
+
+	await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, worker));
+	return results;
+}
+const makeFileChecksum = async (file: File) => createHash("sha256").update(await file.bytes()).digest("hex")
+
 export const uploadProjectBannerToCDN = async (file: File) => {
-	return uploadSingleFile(file, "cdn.upload_project_banner")
+	const checksum = await makeFileChecksum(file)
+	return await uploadSingleFile(file, `pb_${checksum}`, "cdn.upload_project_banner")
 }
 
 export const uploadItemIcon = async (file: File) => {
-	return uploadSingleFile(file, "cdn.upload_item_icon")
+	const checksum = await makeFileChecksum(file)
+	return await uploadSingleFile(file, `ii_${checksum}`, "cdn.upload_item_icon")
 }
