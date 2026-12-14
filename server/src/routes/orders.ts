@@ -24,7 +24,8 @@ export const orderRoutes = new Hono<Env>()
 					"Not all variants exist",
 					"Some variants are not valid",
 					"Order too expensive",
-					"Order too large"
+					"Order too large",
+					"Item not available"
 				]),
 				401: unauthorizedError,
 				403: missingPermissionsError,
@@ -63,7 +64,8 @@ export const orderRoutes = new Hono<Env>()
 					.select({
 						...getTableColumns(shopItems),
 						price: regionalItemAvailabilities.price,
-						quantity: regionalItemAvailabilities.quantity
+						quantity: regionalItemAvailabilities.quantity,
+						available: regionalItemAvailabilities.available
 					})
 					.from(shopItems)
 					.innerJoin(regionalItemAvailabilities, and(
@@ -75,6 +77,9 @@ export const orderRoutes = new Hono<Env>()
 					throw new HTTPException(404, { message: "Item not found or not available" })
 				} else if (item.quantity !== null && item.quantity < data.quantity) {
 					throw new HTTPException(400, { message: "Order too large" })
+				} else if (!item.available) {
+
+					throw new HTTPException(400, { message: "Item not available" })
 				}
 
 				const [expectedOptions] = await tx
@@ -132,12 +137,13 @@ export const orderRoutes = new Hono<Env>()
 				}
 
 				const variantCost: number = variants.reduce((acc, curr) => curr.additionalPrice + acc, 0)
-				const cost = (item.price + variantCost) * data.quantity
+				const itemCost = (item.price + variantCost)
+				const totalCost = itemCost * data.quantity
 
 				const [u] = await tx.select().from(users).where(eq(users.id, user.id))
 				if (!u) {
 					throw new HTTPException(404, { message: "User not found" })
-				} else if (u.coins < cost) {
+				} else if (u.coins < totalCost) {
 					throw new HTTPException(400, { message: "Order too expensive" })
 				}
 
@@ -148,7 +154,10 @@ export const orderRoutes = new Hono<Env>()
 						userId: u.id,
 						itemId: item.id,
 						addressId: address.id,
-						price: cost
+						unitPrice: itemCost,
+						totalPrice: totalCost,
+						regionId: region.id,
+						orderNotes: data.orderNotes
 					}).returning()
 				if (!placedOrder) {
 					logger.error({ userId: user.id, data, cost, item, variants }, "Couldnt place order")
