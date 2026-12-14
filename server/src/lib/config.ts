@@ -12,7 +12,6 @@ const envSchema = z.object({
 	START_DATE: z.coerce.date(),
 	BOT_HOST: z.url(),
 	BOT_ACCESS_TOKEN: z.string().nonempty(),
-	FRAUD_EVENT_ID: z.string().nonempty(),
 	FRAUD_API_KEY: z.string().nonempty(),
 	FRAUD_SIGNING_SECRET: z.string().nonempty(),
 	HACKCLUB_AUTH_CLIENT_ID: z.string().nonempty(),
