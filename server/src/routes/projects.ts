@@ -182,12 +182,24 @@ export const projectsRoute = new Hono<Env>()
 				200: messageResponse("Success", ["Project unlocked."]),
 				401: unauthorizedError,
 				403: missingPermissionsError,
+				404: notFoundError,
 				400: messageResponse("Bad request", ["Project not locked"])
 			}
 		}),
 		loggedInAsType(["admin"]),
 		async (c) => {
 			const id = c.req.param("id")
+			const user = c.get("user")
+
+			const [project] = await db
+				.select({ id: projects.id, creatorId: projects.creatorId })
+				.from(projects)
+				.where(eq(projects.id, id))
+			if (!project) {
+				return c.json({ message: "Resource not found" }, 404)
+			} else if (project.creatorId == user.id) {
+				return c.json({ message: "Forbidden" }, 403)
+			}
 
 			const [lock] = await db
 				.select()
