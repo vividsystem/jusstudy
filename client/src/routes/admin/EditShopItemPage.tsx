@@ -79,7 +79,7 @@ function EditItemForm(props: { item: ShopItemWithOptionsPrices, availabilities: 
 			}
 
 			for (const av of selectedRegions) {
-				const avRes = await client.api.shop.items[":itemId"].availabilities.$post({ json: av, param: { itemId: props.item.id } })
+				const avRes = await client.api.shop.items[":itemId"].availabilities.$patch({ json: av, param: { itemId: props.item.id } })
 				if (!res.ok) {
 					const data = await avRes.json()
 					throw new Error(data.message)
