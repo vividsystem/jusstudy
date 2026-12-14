@@ -1,6 +1,6 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
 import db from "@server/services/db";
-import { projectReviews, projects, projectShips, projectLocks, type ProjectCategories, users } from "@server/services/db/schema";
+import { projectReviews, projects, projectShips, projectLocks, users } from "@server/services/db/schema";
 import { and, asc, eq, getTableColumns, inArray } from "drizzle-orm";
 import { NewReviewSchema, LockReviewSchema, PendingShipsResponseSchema, ProjectReviewsResponseSchema, ShipReviewsResponseSchema } from "@shared/validation"
 import { Hono } from "hono";
@@ -26,7 +26,7 @@ export const reviewsRoute = new Hono<Env>()
 			}
 		}),
 		loggedInAsType(["admin", "reviewer", "fraud"]),
-		zValidator("query", z.object({ category: z.array(z.enum(projectCategoryValues)).optional() })),
+		zValidator("query", z.object({ category: z.array(z.enum(projectCategoryValues)).optional() }).optional()),
 		async (c) => {
 			const logger = c.get("logger")
 
