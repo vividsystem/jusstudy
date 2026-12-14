@@ -1,6 +1,13 @@
 services:
   backend:
     image: vividsystem/jusstudy-backend:latest
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/status || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     build:
       context: ./
       dockerfile: ./server/Dockerfile
@@ -21,13 +28,24 @@ services:
     secrets:
       - pg_app_password
     depends_on:
-      - alloy
-      - grafana
-      - postgres
-      - emi
-      - redis
+      alloy:
+        condition: service_started
+      grafana:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      emi:
+        condition: service_started
+      redis:
+        condition: service_healthy
   redis:
     image: redis:8.12.2-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
     networks:
       - backend
   postgres:
@@ -49,7 +67,12 @@ services:
     networks:
       - backend
     shm_size: 256mb
-    # TODO: add healthceck
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
   migrate:
     image: vividsystem/jusstudy-backend:latest
     build: 
@@ -75,6 +98,7 @@ services:
       - pg_migrator_password
   frontend:
     image: vividsystem/jusstudy-frontend:latest
+    restart: unless-stopped
     env_file: "./client/.env"
     build:
       context: ./
@@ -92,12 +116,20 @@ services:
       - backend
   emi:
     build: ./emi
+    restart: unless-stopped
     env_file: "./emi/.env"
     networks:
       - backend
 
   alloy:
     image: grafana/alloy:latest
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q 200"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     command:
       - run
       - /etc/alloy/config.alloy
@@ -114,6 +146,13 @@ services:
       - tempo
   loki:
     image: grafana/loki:3.7.8
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3100/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
     command: -config.file=/etc/loki/config.yaml
     volumes:
       - ./observability/loki.yaml:/etc/loki/config.yaml:ro
@@ -122,6 +161,13 @@ services:
       - observability
   prometheus:
     image: prom/prometheus:v3.13.4-distroless
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:9090/-/ready || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     command:
       - --web.enable-remote-write-receiver
       - --config.file=/etc/prometheus.yaml
@@ -135,6 +181,7 @@ services:
       - observability
   tempo:
     image: grafana/tempo:3.1.0
+    restart: unless-stopped
     command: [ "-config.file=/etc/tempo.yaml", "-target=all"]
     volumes:
       - ./observability/tempo.yaml:/etc/tempo.yaml:ro
@@ -143,6 +190,13 @@ services:
       - observability
   grafana:
     image: grafana/grafana:13.2.3
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     ports:
       - "127.0.0.1:3001:3000"
     env_file: .env
