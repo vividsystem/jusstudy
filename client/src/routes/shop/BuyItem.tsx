@@ -82,11 +82,11 @@ export function ShopItemContainer({ item, userCoins, regionId, availability }: S
 
 	const setOption = (oId: string, vId: string) => {
 		const opt = opts.find((o) => o.optionId === oId)
-		const addPrice = item.options.find((o) => o.id === oId)?.variants.find((v) => v.id === vId)?.prices[regionId]
+		const addPrice = item.options.find((o) => o.id === oId)?.variants.find((v) => v.id === vId)?.prices[regionId] || 0
 		if (!opt) {
-			setOpts((prev) => [...prev, { optionId: oId, variantId: vId, additionalPrice: (addPrice || 0) }])
+			setOpts((prev) => [...prev, { optionId: oId, variantId: vId, additionalPrice: addPrice }])
 		} else {
-			setOpts((prev) => prev.map((ov) => ov.optionId === oId ? { ...ov, variantId: vId } : ov))
+			setOpts((prev) => prev.map((ov) => ov.optionId === oId ? { ...ov, variantId: vId, additionalPrice: addPrice } : ov))
 		}
 
 		setVariantPrice(opts.reduce((acc, o) => acc + o.additionalPrice, 0))
