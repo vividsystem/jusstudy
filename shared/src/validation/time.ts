@@ -8,7 +8,7 @@ export const timeEntrySchema = z.object({
 	type: z.enum(timeEntryTypeValues),
 	projectId: z.uuid(),
 	timeAnchor: z.number().nonnegative(),
-	createdBy: z.string().nonempty(),
+	createdBy: z.string().nullable(),
 })
 
 export type TimeEntry = z.infer<typeof timeEntrySchema>

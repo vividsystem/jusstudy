@@ -4,6 +4,8 @@ import type { HoursResponse, UserInfoResponse, StreakResponse, ProjectsResponse,
 import { SpanKind, SpanStatusCode, type Attributes } from "@opentelemetry/api";
 import { externalServiceFailures } from "@server/services/observability/metrics";
 
+const FALLBACK_HACKATIME_BASE = "https://hackatime.hackclub.com/api/v1/"
+
 interface SpanConfig<A extends object> {
 	name: string,
 	attributes?: (body: A) => Attributes
@@ -12,7 +14,7 @@ interface SpanConfig<A extends object> {
 class HackatimeOAuthClient {
 	baseUrl: string
 	constructor(baseUrl?: string) {
-		this.baseUrl = baseUrl ?? "https://hackatime.hackclub.com/api/v1/"
+		this.baseUrl = baseUrl ?? FALLBACK_HACKATIME_BASE
 	}
 
 	private constructUrl(path: string, params?: Record<string, string | boolean | undefined>): URL {
