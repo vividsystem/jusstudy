@@ -9,7 +9,7 @@ interface UserInformationResponse {
 	userId: string
 }
 export async function getSlackUserInformation(slackId: string) {
-	const res = await fetch(`${CACHET_URL}/users/${slackId}`)
+	const res = await fetch(`${CACHET_URL}/users/${slackId}`, { signal: AbortSignal.timeout(5000) })
 	if (!res.ok) {
 		if (res.status == 404) {
 			return null
