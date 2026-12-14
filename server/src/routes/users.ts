@@ -148,8 +148,8 @@ export const usersRoutes = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		zValidator("json", NewAddressRequestSchema),
 		loggedInAndEligible,
+		zValidator("json", NewAddressRequestSchema),
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")

@@ -147,8 +147,8 @@ export const shipReviewsRoute = new Hono<Env>()
 				409: messageResponse("Already reviewed")
 			}
 		}),
-		zValidator("json", NewReviewSchema),
 		loggedInAndEligible,
+		zValidator("json", NewReviewSchema),
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -223,8 +223,8 @@ export const shipReviewsRoute = new Hono<Env>()
 				409: messageResponse("Already reviewed")
 			}
 		}),
-		zValidator("json", LockReviewSchema),
 		loggedInAsType(["admin", "fraud", "reviewer"]),
+		zValidator("json", LockReviewSchema),
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
