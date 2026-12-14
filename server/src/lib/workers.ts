@@ -1,5 +1,5 @@
 import db from "@server/services/db";
-import { joeFraudReviews, projectShips } from "@server/services/db/schema";
+import { externalFraudReviews, projectShips } from "@server/services/db/schema";
 import { eq, isNull } from "drizzle-orm";
 import { requestFraudReview } from "@server/services/fraud";
 import { logger } from "@server/logger";
@@ -9,8 +9,8 @@ async function retryFailedFraudRequest() {
 		const failedRequests = await db
 			.select({ shipId: projectShips.id, projectId: projectShips.projectId })
 			.from(projectShips)
-			.leftJoin(joeFraudReviews, eq(joeFraudReviews.shipId, projectShips.id))
-			.where(isNull(joeFraudReviews.createdAt))
+			.leftJoin(externalFraudReviews, eq(externalFraudReviews.shipId, projectShips.id))
+			.where(isNull(externalFraudReviews.createdAt))
 
 		for (const r of failedRequests) {
 			await requestFraudReview(r.shipId, r.projectId, db)
