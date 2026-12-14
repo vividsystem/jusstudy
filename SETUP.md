@@ -109,7 +109,12 @@ Add a `.env` file with `GRAFANA_ADMIN_PASSWORD`.
 Make sure you setup a firewall like `ufw` and only allow `8080` and block the grafana ui (use a vpn to access)
 
 If you want to run a postgres instance as well you can use the `postgres` service for an easily deployable option.
-BEWARE: you have to apply the sql schema to the database before deploying!
+> [!CAUTION]
+> you have to apply the sql schema to the database before deploying!
+
+> [!WARNING]
+> The docker compose does not setup database backups automatically.
+
 You will have to populate the secrets(in `secrets/`): `pg_superuser_password`, `pg_migrator_password`, `pg_readonly_password`, `pg_app_password`.
 When using `--build` you have to add `VITE_CLIENT_URL` and `VITE_SERVER_URL` to your root .env
 ```bash
