@@ -1,5 +1,5 @@
 {
-  "id": "3a906d3b-b67e-42f2-807c-196c5d58ef1b",
+  "id": "80ffa321-deed-4ef7-9fda-3f33e681ea5e",
   "prevId": "0d7c06eb-5bc3-4785-89af-26d1e4e35d5f",
   "version": "7",
   "dialect": "postgresql",
@@ -672,8 +672,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.joe_fraud_reviews": {
-      "name": "joe_fraud_reviews",
+    "public.external_fraud_reviews": {
+      "name": "external_fraud_reviews",
       "schema": "",
       "columns": {
         "createdAt": {
@@ -689,14 +689,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "lastClearedAt": {
+          "name": "lastClearedAt",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false
+        },
         "shipId": {
           "name": "shipId",
           "type": "uuid",
           "primaryKey": true,
           "notNull": true
         },
-        "joeProjectId": {
-          "name": "joeProjectId",
+        "externalProjectId": {
+          "name": "externalProjectId",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
@@ -716,9 +722,9 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "joe_fraud_reviews_shipId_project_ships_id_fk": {
-          "name": "joe_fraud_reviews_shipId_project_ships_id_fk",
-          "tableFrom": "joe_fraud_reviews",
+        "external_fraud_reviews_shipId_project_ships_id_fk": {
+          "name": "external_fraud_reviews_shipId_project_ships_id_fk",
+          "tableFrom": "external_fraud_reviews",
           "tableTo": "project_ships",
           "columnsFrom": [
             "shipId"
@@ -1945,6 +1951,19 @@
           "primaryKey": true,
           "notNull": true
         },
+        "externalFraudCorrection": {
+          "name": "externalFraudCorrection",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "shipId": {
+          "name": "shipId",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -1960,6 +1979,19 @@
           "tableTo": "time_entries",
           "columnsFrom": [
             "timeEntryId"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "time_corrections_shipId_project_ships_id_fk": {
+          "name": "time_corrections_shipId_project_ships_id_fk",
+          "tableFrom": "time_corrections",
+          "tableTo": "project_ships",
+          "columnsFrom": [
+            "shipId"
           ],
           "columnsTo": [
             "id"
@@ -2014,7 +2046,7 @@
           "name": "createdBy",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "type": {
           "name": "type",

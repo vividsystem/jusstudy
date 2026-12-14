@@ -11,12 +11,14 @@ export const timeEntries = pgTable("time_entries", {
 	duration: integer().notNull(),
 	timeAnchor: integer().notNull(),
 	createdAt: timestamp().defaultNow().notNull(),
-	createdBy: text().references(() => users.id).notNull(),
+	createdBy: text().references(() => users.id),
 	type: timeEntryTypes().notNull(),
 })
 
 export const timeCorrections = pgTable("time_corrections", {
 	timeEntryId: uuid().references(() => timeEntries.id).primaryKey(),
+	externalFraudCorrection: boolean().notNull().default(false),
+	shipId: uuid().references(() => projectShips.id),
 	reason: text().notNull()
 })
 

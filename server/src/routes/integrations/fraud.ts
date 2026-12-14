@@ -5,13 +5,17 @@ import { ENV } from "@server/lib/config";
 import z from "zod"
 import type { Env } from "@server/index";
 import db from "@server/services/db";
-import { externalFraudReviews, projectLocks, projects, projectShips, shopOrders, users } from "@server/services/db/schema";
-import { and, eq, isNull, lt, notInArray, or } from "drizzle-orm";
+import { externalFraudReviews, projectLocks, projects, projectShips, shopOrders, timeCorrections, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema";
+import { and, desc, eq, isNull, lt, notInArray, or } from "drizzle-orm";
 import { bumpStatus } from "@server/lib/ships";
+import { HTTPException } from "hono/http-exception";
 
 const TOLERANCE_SECONDS = 300
 
-const reviewFields = z.object({})
+const reviewFields = z.object({
+	deflateHours: z.number().nonnegative(),
+	deflationReason: z.string()
+})
 
 const baseOutcomeSchema = z.object({
 	deliveryId: z.uuid(),
@@ -72,114 +76,175 @@ const robertIntegrationRoute = new Hono<Env>()
 				return c.json({ message: "Pong!" }, 200)
 			}
 
-			if (payload.event === "outcome.set") {
-				const finishedAt = new Date(payload.outcome.reviewedAt)
-				const [externalRecord] = await db
+			return await db.transaction(async (tx) => {
+				if (payload.event === "outcome.set") {
+					const finishedAt = new Date(payload.outcome.reviewedAt)
+					const [externalRecord] = await tx
+						.update(externalFraudReviews)
+						.set({
+							finishedAt: finishedAt,
+							passed: payload.outcome.status === "approved",
+							confidence: payload.outcome.trustScore
+						})
+						.where(and(
+							eq(externalFraudReviews.externalProjectId, payload.projectId),
+							or(
+								lt(externalFraudReviews.finishedAt, finishedAt),
+								and(
+									or(
+										lt(externalFraudReviews.lastClearedAt, finishedAt),
+										isNull(externalFraudReviews.lastClearedAt)
+									),
+									isNull(externalFraudReviews.finishedAt)
+								)
+							)
+						)).returning()
+					if (!externalRecord) return c.json({ message: "Outdated" }, 200)
+
+
+					const [ship] = await tx
+						.update(projectShips)
+						.set({ state: externalRecord.passed ? bumpStatus("pre-fraud") : "failed" })
+						.where(and(
+							eq(projectShips.id, externalRecord.shipId),
+							eq(projectShips.state, "pre-fraud")
+						)).returning()
+					if (!ship) {
+						logger.error({ shipId: externalRecord.shipId, payload }, "Ship state mismatch in fraud webhook")
+						throw new HTTPException(500, { message: "Something went wrong" })
+					}
+
+					const [creator] = await tx
+						.select({ id: users.id, slackId: users.slackId })
+						.from(users)
+						.innerJoin(projects, eq(projects.creatorId, users.id))
+						.where(eq(projects.id, ship.projectId))
+					if (!creator) {
+						logger.error({ shipId: externalRecord.shipId, projectId: ship.projectId, payload }, "Could not find project creator on failed fraud review")
+						throw new HTTPException(500, { message: "Something went wrong" })
+					}
+
+
+					if (payload.outcome.reviewFields.deflateHours > 0) {
+
+						const links = await tx
+							.select({ name: timeHackatimeLinks.hackatimeProjectName })
+							.from(timeHackatimeLinks)
+							.where(eq(timeHackatimeLinks.projectId, ship.projectId))
+
+						if (links.length === 0) {
+							logger.error({ ship, payload }, "Hackatime projects not linked in webhook")
+							throw new HTTPException(500, { message: "Something went wrong" })
+						}
+
+						const [lastEntry] = await tx.select().from(timeEntries)
+							.where(
+								and(
+									eq(timeEntries.projectId, ship.projectId),
+									or(
+										eq(timeEntries.type, "manual"),
+										lt(timeEntries.createdAt, ship.createdAt)
+									)
+								)
+							)
+							.orderBy(desc(timeEntries.createdAt))
+							.limit(1)
+						if (!lastEntry) {
+							logger.error({ ship, payload }, "Cannot get last entry in fraud webhook")
+							throw new HTTPException(500, { message: "Something went wrong" })
+						}
+
+
+						const [entry] = await tx
+							.insert(timeEntries)
+							.values({
+								type: "manual",
+								duration: (-3600) * payload.outcome.reviewFields.deflateHours,
+								projectId: ship.projectId,
+								timeAnchor: lastEntry.timeAnchor,
+							}).returning()
+						if (!entry) {
+							logger.error({ creator, projectId: ship.projectId, payload }, "Could not insert time entry in fraud webhook")
+							throw new HTTPException(500, { message: "Something went wrong" })
+						}
+						await tx
+							.insert(timeCorrections)
+							.values({
+								timeEntryId: entry.id,
+								externalFraudCorrection: true,
+								shipId: ship.id,
+								reason: payload.outcome.reviewFields.deflationReason,
+							})
+					}
+
+					if (!externalRecord.passed) {
+						await tx
+							.insert(projectLocks)
+							.values({ shipId: externalRecord.shipId, projectId: ship.projectId })
+
+						await tx
+							.update(users)
+							.set({ banned: true, yswsEligible: false })
+							.where(eq(users.id, creator.id))
+
+						await tx
+							.delete(shopOrders)
+							.where(eq(shopOrders.userId, creator.id))
+					}
+
+
+					return c.json({ message: "Success" }, 200)
+				}
+
+				const clearedAt = new Date(payload.clearedAt)
+				const [externalRecord] = await tx
 					.update(externalFraudReviews)
 					.set({
-						finishedAt: finishedAt,
-						passed: payload.outcome.status === "approved",
-						confidence: payload.outcome.trustScore
+						finishedAt: null,
+						passed: null,
+						confidence: null,
+						lastClearedAt: clearedAt
 					})
 					.where(and(
 						eq(externalFraudReviews.externalProjectId, payload.projectId),
 						or(
-							lt(externalFraudReviews.finishedAt, finishedAt),
+							lt(externalFraudReviews.finishedAt, clearedAt),
 							and(
 								or(
-									lt(externalFraudReviews.lastClearedAt, finishedAt),
+									lt(externalFraudReviews.lastClearedAt, clearedAt),
 									isNull(externalFraudReviews.lastClearedAt)
 								),
 								isNull(externalFraudReviews.finishedAt)
 							)
+
 						)
 					)).returning()
 				if (!externalRecord) return c.json({ message: "Outdated" }, 200)
 
-				const [ship] = await db
-					.update(projectShips)
-					.set({ state: externalRecord.passed ? bumpStatus("pre-fraud") : "failed" })
-					.where(and(
-						eq(projectShips.id, externalRecord.shipId),
-						eq(projectShips.state, "pre-fraud")
-					)).returning()
+				const [ship] = await tx
+					.select()
+					.from(projectShips)
+					.where(eq(projectShips.id, externalRecord.shipId))
 				if (!ship) {
-					logger.error({ shipId: externalRecord.shipId, payload }, "Ship state mismatch in fraud webhook")
-					return c.json({ message: "Something went wrong" }, 500)
+					logger.error({ externalRecord, payload }, "Could not get ship on outcome clear")
+					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 
-				if (!externalRecord.passed) {
-					await db
-						.insert(projectLocks)
-						.values({ shipId: externalRecord.shipId, projectId: ship.projectId })
+				await tx
+					.update(projectShips)
+					.set({ state: "failed" })
+					.where(and(
+						eq(projectShips.projectId, ship.projectId),
+						notInArray(projectShips.state, ["failed", "finished"])
+					))
 
-					const [creator] = await db.select({ id: projects.creatorId }).from(projects).where(eq(projects.id, ship.projectId))
-					if (!creator) {
-						logger.error({ shipId: externalRecord.shipId, projectId: ship.projectId, payload }, "Could not find project creator on failed fraud review")
-						return c.json({ message: "Something went wrong" }, 500)
-					}
-					await db
-						.update(users)
-						.set({ banned: true, yswsEligible: false })
-						.where(eq(users.id, creator.id))
-
-					await db
-						.delete(shopOrders)
-						.where(eq(shopOrders.userId, creator.id))
-				}
-
+				await tx
+					.update(projectShips)
+					.set({ state: "pre-fraud" })
+					.where(eq(projectShips.id, ship.id))
 
 				return c.json({ message: "Success" }, 200)
-			}
-
-			const clearedAt = new Date(payload.clearedAt)
-			const [externalRecord] = await db
-				.update(externalFraudReviews)
-				.set({
-					finishedAt: null,
-					passed: null,
-					confidence: null,
-					lastClearedAt: clearedAt
-				})
-				.where(and(
-					eq(externalFraudReviews.externalProjectId, payload.projectId),
-					or(
-						lt(externalFraudReviews.finishedAt, clearedAt),
-						and(
-							or(
-								lt(externalFraudReviews.lastClearedAt, clearedAt),
-								isNull(externalFraudReviews.lastClearedAt)
-							),
-							isNull(externalFraudReviews.finishedAt)
-						)
-
-					)
-				)).returning()
-			if (!externalRecord) return c.json({ message: "Outdated" }, 200)
-
-			const [ship] = await db
-				.select()
-				.from(projectShips)
-				.where(eq(projectShips.id, externalRecord.shipId))
-			if (!ship) {
-				logger.error({ externalRecord, payload }, "Could not get ship on outcome clear")
-				return c.json({ message: "Something went wrong" }, 500)
-			}
-
-			await db
-				.update(projectShips)
-				.set({ state: "failed" })
-				.where(and(
-					eq(projectShips.projectId, ship.projectId),
-					notInArray(projectShips.state, ["failed", "finished"])
-				))
-
-			await db
-				.update(projectShips)
-				.set({ state: "pre-fraud" })
-				.where(eq(projectShips.id, ship.id))
-
-			return c.json({ message: "Success" }, 200)
+			})
 		})
 
 export default robertIntegrationRoute;

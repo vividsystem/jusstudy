@@ -6,7 +6,7 @@ import { DevlogResponseSchema, NewDevlogRequestSchema, NewDevlogResponseSchema, 
 import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from "..";
-import { publicUrl, uploadDevlogAttachmentToCDN, validImageFormats } from "@server/services/cdn";
+import { uploadDevlogAttachmentToCDN, validImageFormats } from "@server/services/cdn";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import z from "zod";

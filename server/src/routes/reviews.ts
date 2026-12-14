@@ -26,11 +26,11 @@ export const reviewsRoute = new Hono<Env>()
 			}
 		}),
 		loggedInAsType(["admin", "reviewer", "fraud"]),
-		zValidator("query", z.object({ category: z.array(z.enum(projectCategoryValues)).optional() }).optional()),
+		zValidator("query", z.object({ category: z.array(z.enum(projectCategoryValues)) }).optional()),
 		async (c) => {
 			const logger = c.get("logger")
 
-			const { category: categories } = c.req.valid("query")
+			const q = c.req.valid("query")
 
 			const pending = await db
 				.select()
@@ -38,7 +38,7 @@ export const reviewsRoute = new Hono<Env>()
 				.innerJoin(projects, eq(projectShips.projectId, projects.id))
 				.where(and(
 					eq(projectShips.state, "pre-initial"),
-					categories && categories.length > 0 ? inArray(projects.category, categories) : undefined
+					q && q.category.length > 0 ? inArray(projects.category, q.category) : undefined
 				))
 				.orderBy(asc(projectShips.createdAt))
 
@@ -51,7 +51,7 @@ export const reviewsRoute = new Hono<Env>()
 					return c.json({ message: "Something went wrong" }, 500)
 				}
 
-				pendingWithTime.push({ ...ship, timeShipped: time.data })
+				pendingWithTime.push({ ...ship, timeShipped: time.data.timeSpent })
 			}
 
 			return c.json({

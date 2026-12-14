@@ -5,7 +5,6 @@ import { ENV } from "@server/lib/config"
 import { externalTracer, withSpan } from "@server/services/observability"
 import { fraudReviewFailures } from "@server/services/observability/metrics"
 import { SpanKind } from "@opentelemetry/api"
-import { HTTPException } from "hono/http-exception"
 
 type BaseFraudRequestBody = {
 	name: string
