@@ -86,7 +86,7 @@ export const orderRoutes = new Hono<Env>()
 					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 				if (expectedOptions.n > 0 && !data.optionVariants) {
-					throw new HTTPException(500, { message: "You need to specify options and their variants!" })
+					throw new HTTPException(400, { message: "You need to specify options and their variants!" })
 				}
 
 				const optIds = Object.keys(data.optionVariants || [])
