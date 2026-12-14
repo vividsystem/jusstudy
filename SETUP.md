@@ -110,7 +110,7 @@ Make sure you setup a firewall like `ufw` and only allow `8080` and block the gr
 
 If you want to run a postgres instance as well you can use the `postgres` service for an easily deployable option.
 > [!CAUTION]
-> you have to apply the sql schema to the database before deploying!
+> you have to apply the sql schema to the database before deploying! (see below)
 
 > [!WARNING]
 > The docker compose does not setup database backups automatically.

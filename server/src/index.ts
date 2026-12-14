@@ -76,7 +76,7 @@ const app = new Hono<Env>().basePath("/api")
 	.use(rateLimiter())
 
 	.get("/status", (c) => {
-		return c.json({ message: "Up and running!" })
+		return c.json({ message: "Up and running!" }, 200)
 	})
 	.route("/projects", projectsRoute)
 	.route("/users", usersRoutes)
