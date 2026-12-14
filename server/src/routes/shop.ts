@@ -388,7 +388,7 @@ export const shopRoute = new Hono<Env>()
 
 			await db
 				.update(regionalItemAvailabilities)
-				.set({ quantity: 0 })
+				.set({ quantity: 0, available: false })
 				.where(eq(regionalItemAvailabilities.itemId, itemId))
 
 			return c.json({ message: "Item successfully taken out of the shop" }, 200)
@@ -421,7 +421,7 @@ export const shopRoute = new Hono<Env>()
 
 			return c.json({ item: item }, 200)
 		})
-	.post("/items/:itemId/availabilities",
+	.patch("/items/:itemId/availabilities",
 		describeRoute({
 			responses: {
 				201: successResponse(singleMessageSchema("Made available in region")),
@@ -434,7 +434,7 @@ export const shopRoute = new Hono<Env>()
 		loggedInAsType(["admin"]),
 		async (c) => {
 			const itemId = c.req.param("itemId")
-			const data = c.req.valid("json")
+			const { regionId, ...values } = c.req.valid("json")
 
 			const [item] = await db.select().from(shopItems).where(eq(shopItems.id, itemId))
 			if (!item) {
@@ -443,7 +443,11 @@ export const shopRoute = new Hono<Env>()
 
 			await db
 				.insert(regionalItemAvailabilities)
-				.values({ ...data, itemId })
+				.values({ ...values, regionId, itemId })
+				.onConflictDoUpdate({
+					target: [regionalItemAvailabilities.itemId, regionalItemAvailabilities.regionId],
+					set: values
+				})
 
 			return c.json({ message: "Made available in region" }, 201)
 		})
