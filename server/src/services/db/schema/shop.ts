@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm"
-import { boolean, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import { boolean, integer, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { addresses } from "./main"
 import { users } from "./auth"
 
@@ -23,7 +23,7 @@ export const regionalItemAvailabilities = pgTable("shop_item_regional_availabili
 	createdAt: timestamp().defaultNow().notNull(),
 	available: boolean().default(false).notNull(),
 	quantity: integer(), // null means unlimited
-	price: integer().notNull()
+	price: real().notNull()
 }, (table) => [
 	primaryKey({ columns: [table.itemId, table.regionId] })
 ])
@@ -51,7 +51,7 @@ export const itemVariantRelations = relations(itemVariants, ({ many }) => ({
 export const regionalItemVariantAvailabilities = pgTable("shop_item_variant_regional_availabilities", {
 	variantId: uuid().references(() => itemVariants.id).notNull(),
 	regionId: uuid().references(() => shopRegions.id).notNull(),
-	price: integer().notNull()
+	price: real().notNull()
 }, (table) => [
 	primaryKey({ columns: [table.variantId, table.regionId] })
 ])
@@ -67,9 +67,11 @@ export const shopOrders = pgTable("shop_orders", {
 	placedAt: timestamp().defaultNow().notNull(),
 	fulfilledAt: timestamp(),
 	itemId: uuid().references(() => shopItems.id).notNull(),
+	regionId: uuid().references(() => shopRegions.id).notNull(),
 	quantity: integer().notNull(),
 	addressId: uuid().references(() => addresses.id).notNull(), // address also contains buyer id
-	price: integer().notNull(),
+	unitPrice: real().notNull(),
+	totalPrice: real().notNull(),
 	trackingId: text(),
 	orderNotes: text(),
 	userId: text().references(() => users.id).notNull()
