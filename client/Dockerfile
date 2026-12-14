@@ -26,7 +26,7 @@ RUN cd client && bun run build
 
 
 # ── Runtime stage ──────────────────────────────────────────────────────────────
-FROM nginx/nginx-unprivileged:stable-alpine3.23 AS runtime
+FROM nginx/nginx-unprivileged:alpine3.24-perl AS runtime
 
 
 # React Router uses client-side routing — all requests must fall back to
