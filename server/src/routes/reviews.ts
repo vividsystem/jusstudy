@@ -75,11 +75,10 @@ export const projectReviewsRoute = new Hono<Env>()
 				return c.json({ message: "Bad request" }, 400)
 			}
 
-			const res = await db.select().from(projects).where(eq(projects.id, id))
-			if (res.length == 0) {
+			const [project] = await db.select().from(projects).where(eq(projects.id, id))
+			if (!project) {
 				return c.json({ message: "Resource not found" }, 404)
 			}
-			const project = res[0]!
 			if (project.creatorId != user.id && user.type == "participant") {
 				return c.json({ message: "Forbidden" }, 403)
 			}
@@ -87,7 +86,7 @@ export const projectReviewsRoute = new Hono<Env>()
 			const { note, ...reviewCols } = getTableColumns(projectReviews)
 			const reviews = (await db.select({
 				review: {
-					...(user.type != "participant" ? { note } : {}),
+					...(user.type != "participant" && user.id != project.creatorId ? { note } : {}),
 					...reviewCols
 				}
 			}).from(projectShips)
@@ -127,7 +126,7 @@ export const shipReviewsRoute = new Hono<Env>()
 			} else if (ship.creatorId != user.id && user.type == "participant") {
 				return c.json({ message: "Forbidden" }, 403)
 			}
-			const staff = user.type != "participant"
+			const staff = user.type != "participant" && user.id != ship.creatorId
 			const { note, ...reviewCols } = getTableColumns(projectReviews)
 			const reviews = await db.select({
 				...(staff ? { note } : {}),
