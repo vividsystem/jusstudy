@@ -104,11 +104,9 @@ export default function NewAddress() {
 					name="country"
 					autocomplete="shipping country-name"
 				/>
-				<Button onClick={(e) => {
+				<Button onClick={async (e) => {
 					e.preventDefault()
-					console.log(form)
-					mutate()
-					navigate("/addresses")
+					mutate(undefined, { onSuccess: () => navigate("/addresses") })
 				}} className="border-egg-yellow border-2 bg-dark-red" type="submit">Create Address</Button>
 
 			</form>
