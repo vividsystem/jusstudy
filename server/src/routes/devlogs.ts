@@ -33,53 +33,36 @@ export const devlogsRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("query", recentDevlogQuerySchema),
-		loggedInAndEligible,
 		async (c) => {
-			const logger = c.get("logger")
 			const q = c.req.valid("query")
 
 			const { timeEntryId, ...rest } = getTableColumns(devlogs)
-			const d = await db
-				.select({ ...rest, timeLogged: timeEntries.duration })
+			const dlogs = await db
+				.select({
+					...rest,
+					timeLogged: timeEntries.duration,
+					creator: {
+						id: users.id,
+						nickname: users.nickname,
+						image: users.image,
+					},
+					project: {
+						id: projects.id,
+						name: projects.name,
+					},
+					attachments: sql<string[]>`array(
+			select ${devlogAttachments.cdnURL}
+			from ${devlogAttachments}
+			where ${devlogAttachments.devlogId} = ${devlogs.id}
+		)`,
+				})
 				.from(devlogs)
 				.innerJoin(timeEntries, eq(devlogs.timeEntryId, timeEntries.id))
-				.offset(q.offset)
-				.limit(q.limit)
+				.innerJoin(projects, eq(devlogs.projectId, projects.id))
+				.innerJoin(users, eq(projects.creatorId, users.id))
 				.orderBy(desc(devlogs.createdAt))
-
-			const dlogs: (typeof d[number] & { attachments: string[], creator: { id: string, nickname: string, image: string | null }, project: { id: string, name: string } })[] = []
-			for (const log of d) {
-				const attachments = await db
-					.select({ cdnURL: devlogAttachments.cdnURL })
-					.from(devlogAttachments)
-					.where(eq(devlogAttachments.devlogId, log.id))
-
-				const [creator] = await db
-					.select({
-						creator: {
-							id: users.id,
-							nickname: users.nickname,
-							image: users.image
-						},
-						project: {
-							id: projects.id,
-							name: projects.name
-						}
-					})
-					.from(users)
-					.innerJoin(projects, eq(projects.creatorId, users.id))
-					.where(eq(projects.id, log.projectId))
-					.limit(1)
-				if (!creator) {
-					logger.error({ projectId: log.projectId, devlogId: log.id }, "Could not find devlog project owner")
-					return c.json({ message: "Something went wrong" }, 500)
-				}
-				dlogs.push({
-					...log,
-					attachments: attachments.map((a) => a.cdnURL),
-					...creator,
-				})
-			}
+				.limit(q.limit)
+				.offset(q.offset)
 
 			return c.json({ devlogs: dlogs }, 200)
 		}
