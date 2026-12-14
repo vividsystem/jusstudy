@@ -37,5 +37,7 @@ COPY --from=builder /app/client/client-dist/client /usr/share/nginx/html
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY nginx_api_proxy.conf /etc/nginx/snippets/nginx_api_proxy.conf
+COPY nginx_security_headers.conf /etc/nginx/snippets/nginx_security_headers.conf
+COPY nginx_csp_app_policy.conf /etc/nginx/snippets/nginx_csp_app_policy.conf
 
 EXPOSE 8080
