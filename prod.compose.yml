@@ -16,13 +16,14 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - BOT_HOST=http://emi:8000
       - NODE_ENV=production
+      - DB_USER=jusstudy_migrator
+      - DB_HOST=postgres
+      - DB_NAME=jusstudy
       - REDIS_URL=redis://default@redis:6379/0
     networks:
       - public
       - backend
       - observability
-    secrets:
-      - pg_app_password
     depends_on:
       alloy:
         condition: service_started
@@ -85,8 +86,6 @@ services:
       - backend
     depends_on:
       - postgres
-    secrets:
-      - pg_migrator_password
   frontend:
     image: vividsystem/jusstudy-frontend:latest
     restart: unless-stopped
@@ -106,7 +105,9 @@ services:
     depends_on:
       - backend
   emi:
-    build: ./emi
+    build:
+      context: ./emi
+      dockerfile: ./emi/Prod.dockerfile
     restart: unless-stopped
     env_file: "./emi/.env"
     networks:
