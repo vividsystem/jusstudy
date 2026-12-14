@@ -48,7 +48,11 @@ export default function AddShopItemPage() {
 
 			const data = await res.json()
 
-			await client.api.shop.items[":id"].image.$put({ param: { id: data.shopItem.id }, form: { image: file } })
+			const imageRes = await client.api.shop.items[":id"].image.$put({ param: { id: data.shopItem.id }, form: { image: file } })
+			if (!imageRes.ok) {
+				const data = await imageRes.json()
+				throw new Error(data.message)
+			}
 
 			navigate("/admin/shop/items")
 		}
