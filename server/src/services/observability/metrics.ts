@@ -1,6 +1,6 @@
 import { metrics } from "@opentelemetry/api";
 import db from "@server/services/db";
-import { joeFraudReviews, projectShips } from "@server/services/db/schema";
+import { externalFraudReviews, projectShips } from "@server/services/db/schema";
 import { logger } from "@server/logger";
 import { and, count, eq, isNull } from "drizzle-orm";
 
@@ -23,8 +23,8 @@ staleShipGauge.addCallback(async (result) => {
 		const [row] = await db
 			.select({ n: count() })
 			.from(projectShips)
-			.leftJoin(joeFraudReviews, eq(joeFraudReviews.shipId, projectShips.id))
-			.where(and(eq(projectShips.state, "pre-fraud"), isNull(joeFraudReviews.shipId)))
+			.leftJoin(externalFraudReviews, eq(externalFraudReviews.shipId, projectShips.id))
+			.where(and(eq(projectShips.state, "pre-fraud"), isNull(externalFraudReviews.shipId)))
 		result.observe(row?.n ?? 0)
 	} catch (e) {
 		logger.error({ err: e }, "stale ship gauge db query failed")

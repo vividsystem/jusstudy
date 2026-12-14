@@ -105,11 +105,12 @@ export const projectReviews = pgTable("project_reviews", {
 })
 
 
-export const joeFraudReviews = pgTable("joe_fraud_reviews", {
+export const externalFraudReviews = pgTable("external_fraud_reviews", {
 	createdAt: timestamp().defaultNow().notNull(),
 	finishedAt: timestamp(),
+	lastClearedAt: timestamp(),
 	shipId: uuid().references(() => projectShips.id, { onDelete: "cascade" }).primaryKey(),
-	joeProjectId: uuid().notNull(),
+	externalProjectId: uuid().notNull(),
 	confidence: integer(),
 	passed: boolean()
 })

@@ -14,8 +14,7 @@ export const CODE_NOT_FOUND = 404
 type HelperReturn<T> = { ok: true, data: T } | { ok: false, error: Error }
 
 
-
-export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg?: HelperCfg): Promise<HelperReturn<number>> {
+export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg?: HelperCfg): Promise<HelperReturn<{ timeSpent: number, startDate: Date }>> {
 	const ships = await tx
 		.select()
 		.from(projectShips)
@@ -50,7 +49,9 @@ export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg
 		return { ok: false, error: { message: "Could not get time spent on ship", code: CODE_NOT_FOUND } }
 	}
 
-	return { ok: true, data: entry.timeSpent || 0 }
+	return {
+		ok: true, data: { timeSpent: entry.timeSpent, startDate }
+	}
 }
 
 

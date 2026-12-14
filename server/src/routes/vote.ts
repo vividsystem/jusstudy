@@ -110,7 +110,7 @@ export const voteRoute = new Hono<Env>()
 					return c.json({ message: "Something went wrong" }, 500)
 				}
 
-				projectDetails.push({ ...details, position: project.position, timeSpent: time.data })
+				projectDetails.push({ ...details, position: project.position, timeSpent: time.data.timeSpent })
 			}
 
 
@@ -200,7 +200,7 @@ export const voteRoute = new Hono<Env>()
 				await tx.update(userStats).set({ votesCast: sql`${userStats.votesCast} + 1` }).where(eq(userStats.userId, user.id))
 
 
-				type Finished = { projectId: string, shipId: string, ordinal: number, payout: number }
+				type Finished = { projectId: string, shipId: string, shipCreatedAt: Date, ordinal: number, payout: number, startWindowDate: Date }
 				const done: Finished[] = []
 				for (const [i, r] of data.ratings.entries()) {
 					const updated = updatedTeams[i]![0]!
@@ -217,7 +217,7 @@ export const voteRoute = new Hono<Env>()
 
 					if (updated.sigma < SIGMA_THRESHOLD) {
 						const [ship] = await tx
-							.select({ id: projectShips.id })
+							.select({ id: projectShips.id, createdAt: projectShips.createdAt })
 							.from(projectShips)
 							.where(and(
 								eq(projectShips.projectId, r.projectId),
@@ -236,7 +236,7 @@ export const voteRoute = new Hono<Env>()
 							throw new HTTPException(500, { message: "Something went wrong" })
 						}
 
-						const payout = calculatePayout(updatedOrdinal, 0, timeRes.data)
+						const payout = calculatePayout(updatedOrdinal, 0, timeRes.data.timeSpent)
 						await tx
 							.update(projectShips)
 							.set({
@@ -244,17 +244,17 @@ export const voteRoute = new Hono<Env>()
 								payout
 							})
 							.where(eq(projectShips.id, ship.id))
-						done.push({ shipId: ship.id, projectId: r.projectId, payout, ordinal: updatedOrdinal })
+						done.push({ shipId: ship.id, projectId: r.projectId, payout, ordinal: updatedOrdinal, shipCreatedAt: ship.createdAt, startWindowDate: timeRes.data.startDate })
 					}
 				}
 				return done
 			})
 			for (const f of finished) {
 				try {
-					await requestFraudReview(f.shipId, f.projectId, db)
+					await requestFraudReview(f.shipId, f.projectId, f.startWindowDate, f.shipCreatedAt, db)
 				} catch (e) {
 					if (e instanceof FraudReviewResponseError) {
-						logger.error({ projectId: f.projectId, shipId: f.shipId, joeRes: e.res }, "fraud review request failed; ship state is stale")
+						logger.error({ projectId: f.projectId, shipId: f.shipId, fraudErrMessage: e.message }, "fraud review request failed; ship state is stale")
 					} else {
 						logger.error({ projectId: f.projectId, shipId: f.shipId, e }, "fraud review request failed; ship state is stale")
 					}
@@ -325,7 +325,7 @@ export const voteRoute = new Hono<Env>()
 					return c.json({ message: "Something went wrong" }, 500)
 				}
 
-				projectDetails.push({ ...details, position: project.position, timeSpent: time.data })
+				projectDetails.push({ ...details, position: project.position, timeSpent: time.data.timeSpent })
 			}
 
 			if (projectDetails.length < 4) {
