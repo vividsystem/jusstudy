@@ -109,7 +109,7 @@ The `server/.env` and `client/.env` variables still have to be set.
 `OTEL_EXPORTER_OTLP_ENDPOINT`, `BOT_HOST`, `NODE_ENV` get set automatically and don't have to be set in `.env`
 #### Production
 Add a `.env` file with `GRAFANA_ADMIN_PASSWORD`, `POSTGRES_MIGRATOR_PW`, `POSTGRES_APP_PW`, `POSTGRES_READONLY_PW`, `POSTGRES_PASSWORD`.
-Also make sure to set `DATABASE_MIGRATOR_URL` for the server/migrate
+Also make sure to set `DB_PASSWORD` for the server/migrate
 Make sure you setup a firewall like `ufw` and only allow `8080` and block the grafana ui (use a vpn to access)
 
 If you want to run a postgres instance as well you can use the `postgres` service for an easily deployable option.
