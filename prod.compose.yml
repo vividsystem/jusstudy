@@ -212,6 +212,7 @@ services:
       - GF_LOG_MODE=console
     volumes:
       - ./observability/datasources.grafana.yaml:/etc/grafana/provisioning/datasources/datasources.yaml:ro
+      - grafana-data:/var/lib/grafana
     networks:
       - observability
 networks:
