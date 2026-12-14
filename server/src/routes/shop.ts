@@ -404,6 +404,7 @@ export const shopRoute = new Hono<Env>()
 				200: successResponse(UpdateShopItemResponseSchema),
 				401: unauthorizedError,
 				403: missingPermissionsError,
+				404: notFoundError,
 				500: internalServerError
 			}
 		}),
@@ -419,7 +420,7 @@ export const shopRoute = new Hono<Env>()
 				.where(eq(shopItems.id, itemId))
 				.returning()
 			if (!item) {
-				return c.json({ message: "Something went wrong" }, 500)
+				return c.json({ message: "Resource not found" }, 404)
 			}
 
 			return c.json({ item: item }, 200)
