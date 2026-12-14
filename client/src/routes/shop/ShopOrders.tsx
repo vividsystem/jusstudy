@@ -27,7 +27,7 @@ function OrderBox({ order }: {
 
 				<div className="grid grid-cols-2 grid-rows-2 grid-flow-col w-full gap-y-8">
 					<span>{order.quantity}x {order.item.name}</span>
-					<span>Price: {order.price}</span>
+					<span>Price (total): {order.totalPrice}</span>
 
 					<span className={`w-fit p-2 border-4 rounded-md ${order.fulfilledAt ? "bg-green-400 border-green-500" : "bg-red-400 border-red-500"}`}>{order.fulfilledAt ? "Fulfilled" : "Not fulfilled"}</span>
 
@@ -61,7 +61,7 @@ export default function ShopOrders() {
 	return (
 		<main className="w-full min-h-screen p-4 flex flex-col gap-4 items-center">
 			<PageHeader>My orders</PageHeader>
-			<Button className="text-4xl bg-dark-brown text-light-brown">back to shop</Button>
+			<Button className="text-4xl bg-dark-brown text-light-brown" href="/shop">back to shop</Button>
 			<div className="flex flex-col items-center w-full">
 				{isPending ? <p>loading...</p> : (
 					<>
