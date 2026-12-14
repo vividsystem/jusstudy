@@ -1,4 +1,4 @@
-import type { ProjectCategories, ProjectShipStatus } from "@server/db/schema";
+import type { ProjectCategories, ProjectShipStatus } from "@server/services/db/schema";
 
 const CATEGORY_META: Record<ProjectCategories, { label: string, className: string }> = {
 	"Web Development": { label: "Web", className: "bg-sky-400 text-sky-700 border-sky-700" },
@@ -19,8 +19,8 @@ const STATE_META: Record<ProjectShipStatus, { label: string; className: string }
 };
 
 export function ShipStateBadge(props: { status: ProjectShipStatus }) {
-	return (<span className={`${STATE_META[props.status].className} px-2 py-1 rounded-2xl border-2 h-fit`}>
-		{STATE_META[props.status].label}
+	return (<span className={`${STATE_META[props.status]!.className} px-2 py-1 rounded-2xl border-2 h-fit`}>
+		{STATE_META[props.status]!.label}
 	</span >)
 }
 
