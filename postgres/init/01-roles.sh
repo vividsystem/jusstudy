@@ -31,4 +31,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE jusstudy_migrator IN SCHEMA public
   GRANT USAGE, SELECT ON SEQUENCES TO jusstudy_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE jusstudy_migrator IN SCHEMA public
   GRANT SELECT ON TABLES TO jusstudy_readonly;
+
+-- dont allow read-only access to these as the readonly user could then do whatever they wanted as each user
+REVOKE SELECT ON TABLE public.sessions, public.accounts, public.verifications FROM jusstudy_readonly;
 EOSQL
