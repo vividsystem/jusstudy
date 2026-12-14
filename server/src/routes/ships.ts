@@ -26,7 +26,6 @@ export const shipsRoute = new Hono<Env>()
 		}),
 		loggedInAndEligible,
 		async (c) => {
-			const user = c.get("user")
 			const logger = c.get("logger")
 			const id = c.req.param("id")
 
@@ -38,8 +37,6 @@ export const shipsRoute = new Hono<Env>()
 				.innerJoin(projects, eq(projects.id, projectShips.projectId))
 			if (!ship) {
 				return c.json({ message: "Resource not found" }, 404)
-			} else if (ship.creatorId != user.id && user.type == "participant") {
-				return c.json({ message: "Forbidden" }, 403)
 			}
 
 			const time = await getShipTime(id, db, { logger })

@@ -26,6 +26,7 @@ import seed from "@server/services/db/seed";
 import db from "@server/services/db";
 import { startBackgroundWorkers } from "./lib/workers";
 import integrationsRoute from "./routes/integrations";
+import { rateLimiter } from "./middleware/rate-limiter";
 
 
 export type Env = {
@@ -68,11 +69,11 @@ const app = new Hono<Env>().basePath("/api")
 			trace.getActiveSpan()?.setAttribute("user.id", session.user.id)
 			await next();
 		})
-
 	.use(requestLogger())
 	.on(["POST", "GET"], "/auth/*", (c) => {
 		return auth.handler(c.req.raw)
 	})
+	.use(rateLimiter())
 
 	.get("/status", (c) => {
 		return c.json({ message: "Up and running!" })
