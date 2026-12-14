@@ -1,5 +1,5 @@
 import { projectCategoryValues } from "@shared/vars"
-import z, { withParser } from "zod"
+import z from "zod"
 
 
 export const projectSchema = z.object({

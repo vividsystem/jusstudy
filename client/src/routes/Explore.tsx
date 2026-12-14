@@ -9,10 +9,6 @@ export default function ExplorePage() {
 	const [offset, setOffset] = useState(0)
 	const queryRecentDevlogs = async (offset: number) => {
 		const res = await client.api.devlogs.recents.$get({ query: { offset: String(offset) } })
-		if (!res.ok) {
-			const data = await res.json()
-			throw new Error(data.message)
-		}
 
 		const data = await res.json()
 		return data.devlogs
