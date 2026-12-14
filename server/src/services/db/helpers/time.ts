@@ -50,7 +50,7 @@ export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg
 		return { ok: false, error: { message: "Could not get time spent on ship", code: CODE_NOT_FOUND } }
 	}
 
-	return { ok: true, data: entry.timeSpent }
+	return { ok: true, data: entry.timeSpent || 0 }
 }
 
 

@@ -1,6 +1,6 @@
 import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
-import { relations, sql } from "drizzle-orm";
+import { isNull, relations, sql } from "drizzle-orm";
 import { shopOrders } from "./shop";
 import { timeEntries, timeHackatimeLinks } from "./time";
 import { projectCategoryValues, shipStatusValues } from "@shared/vars";
@@ -89,7 +89,10 @@ export const projectLocks = pgTable("project_locks", {
 	lockedAt: timestamp().defaultNow().notNull(),
 	unlockedAt: timestamp(),
 }, (table) => [
-	primaryKey({ columns: [table.projectId, table.shipId] })
+	primaryKey({ columns: [table.projectId, table.shipId] }),
+	uniqueIndex("one_locked_project_lock_per_project")
+		.on(table.projectId)
+		.where(isNull(table.unlockedAt))
 ])
 
 export const projectReviews = pgTable("project_reviews", {

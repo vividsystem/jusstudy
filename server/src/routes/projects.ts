@@ -146,6 +146,7 @@ export const projectsRoute = new Hono<Env>()
 			responses: {
 				200: successResponse(ActiveProjectLockResponseSchema),
 				401: unauthorizedError,
+				403: missingPermissionsError,
 				404: messageResponse("Not found", ["Resource not found", "Not locked"]),
 			}
 		}),
@@ -159,7 +160,7 @@ export const projectsRoute = new Hono<Env>()
 			if (!project) {
 				return c.json({ message: "Resource not found" }, 404)
 			} else if (user.type != "admin" && user.id !== project.creatorId) {
-				return c.json({ message: "Forbidden" })
+				return c.json({ message: "Forbidden" }, 403)
 			}
 
 			const [lock] = await db
@@ -257,6 +258,7 @@ export const projectsRoute = new Hono<Env>()
 		"/:id",
 		describeRoute({
 			responses: {
+				400: messageResponse("Bad request"),
 				401: unauthorizedError,
 				404: notFoundError,
 				403: messageResponse("Missing permissions", ["Forbidden", "Project locked.", "You cannot edit a project while its ship is ongoing"]),
@@ -270,6 +272,12 @@ export const projectsRoute = new Hono<Env>()
 			const user = c.get("user")
 			const logger = c.get("logger")
 			const id = c.req.param("id")
+
+			const data = c.req.valid('json')
+			const hasChanges = Object.values(data).some(v => v !== undefined)
+			if (!hasChanges) {
+				return c.json({ message: "Bad request" }, 400)
+			}
 
 			const [project] = await db
 				.select()
@@ -303,7 +311,6 @@ export const projectsRoute = new Hono<Env>()
 				return c.json({ message: "Project locked." }, 403)
 			}
 
-			const data = c.req.valid('json')
 
 			// TODO: add auto readmeLink generation
 
@@ -314,7 +321,7 @@ export const projectsRoute = new Hono<Env>()
 				})
 				.where(eq(projects.id, id))
 				.returning()
-			if (!project) {
+			if (!updatedProject) {
 				logger.error({ projectId: id }, "Couldn't update project")
 				return c.json({ message: "Something went wrong" }, 500)
 			}

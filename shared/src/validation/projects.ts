@@ -1,15 +1,15 @@
 import { projectCategoryValues } from "@shared/vars"
-import z from "zod"
+import z, { withParser } from "zod"
 
 
 export const projectSchema = z.object({
 	id: z.uuid(),
 	createdAt: z.date(),
-	name: z.string().nonempty(),
-	description: z.string().nullable(),
-	demoLink: z.string().nullable(),
-	repository: z.string(),
-	readmeLink: z.string().nullable(),
+	name: z.string().nonempty().max(128),
+	description: z.string().max(512).nullable(),
+	demoLink: z.url().nullable(),
+	repository: z.url(),
+	readmeLink: z.url().nullable(),
 	banner: z.url().nullable(),
 	category: z.enum(projectCategoryValues),
 	totalTime: z.number().nonnegative(),
@@ -50,7 +50,7 @@ export const UpdateProjectResponseSchema = z.object({
 })
 
 export const ProjectsResponseSchema = z.object({
-	devlogs: z.array(projectSchema)
+	projects: z.array(projectSchema)
 })
 
 export const LocksResponseSchema = z.object({

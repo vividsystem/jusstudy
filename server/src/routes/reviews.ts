@@ -11,6 +11,8 @@ import { internalServerError, messageResponse, missingPermissionsError, notFound
 import { notifyReviewAccept, notifyReviewReject } from "@server/services/slack/notify";
 import { HTTPException } from "hono/http-exception";
 import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
+import z from "zod"
+import { projectCategoryValues } from "@shared/vars";
 
 export const reviewsRoute = new Hono<Env>()
 	.get(
@@ -24,10 +26,11 @@ export const reviewsRoute = new Hono<Env>()
 			}
 		}),
 		loggedInAsType(["admin", "reviewer", "fraud"]),
+		zValidator("query", z.object({ category: z.array(z.enum(projectCategoryValues)).optional() })),
 		async (c) => {
 			const logger = c.get("logger")
 
-			const categories = c.req.queries("category") as ProjectCategories[] || []
+			const { category: categories } = c.req.valid("query")
 
 			const pending = await db
 				.select()
@@ -35,7 +38,7 @@ export const reviewsRoute = new Hono<Env>()
 				.innerJoin(projects, eq(projectShips.projectId, projects.id))
 				.where(and(
 					eq(projectShips.state, "pre-initial"),
-					categories.length > 0 ? inArray(projects.category, categories) : undefined
+					categories && categories.length > 0 ? inArray(projects.category, categories) : undefined
 				))
 				.orderBy(asc(projectShips.createdAt))
 

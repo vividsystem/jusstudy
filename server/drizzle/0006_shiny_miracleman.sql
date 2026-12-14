@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "one_locked_project_lock_per_project" ON "project_locks" USING btree ("projectId") WHERE "project_locks"."unlockedAt" is null;

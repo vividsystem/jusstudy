@@ -44,7 +44,7 @@ export const adminRoute = new Hono<Env>()
 			}
 			const reviewStats = await db.select({ n: count(), state: projectShips.state }).from(projectShips).groupBy(projectShips.state)
 			if (reviewStats.length === 0) {
-				return c.json({ message: "Resource not found" }, 400)
+				return c.json({ message: "Resource not found" }, 404)
 			}
 
 
