@@ -3,7 +3,7 @@ export const PlaceOrderRequest = z.object({
 	itemId: z.uuid().nonempty(),
 	optionVariants: z.record(z.uuid(), z.uuid()).optional(), // option uuid: variant uuid
 
-	quantity: z.number().positive(),
+	quantity: z.number().int().positive(),
 	addressId: z.uuid().nonempty(),
 	regionId: z.uuid().nonempty(),
 	orderNotes: z.string().optional()
