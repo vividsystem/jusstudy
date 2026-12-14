@@ -11,7 +11,7 @@ on:
     branches: [ "master" ]
 
 env:
-  GHCR_FRONTEND_IMAGE: ghcr.io/vividsystem/${{ vars.FRONTEND_IMAGE_NAME}}
+  GHCR_FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/${{ vars.FRONTEND_IMAGE_NAME}}
   DOCKERHUB_FRONTEND_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/${{ vars.FRONTEND_IMAGE_NAME }}
   GHCR_BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/${{ vars.BACKEND_IMAGE_NAME }}
   DOCKERHUB_BACKEND_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/${{ vars.BACKEND_IMAGE_NAME }}
