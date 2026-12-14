@@ -16,10 +16,6 @@ services:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
       - BOT_HOST=http://emi:8000
       - NODE_ENV=production
-      - DB_USER=jusstudy_app
-      - DB_HOST=postgres
-      - DB_NAME=jusstudy
-      - DB_PASSWORD_FILE=/run/secrets/pg_app_password
       - REDIS_URL=redis://default@redis:6379/0
     networks:
       - public
@@ -53,14 +49,9 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres # admin only DO NOT USE IN APP
-      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser_password
       POSTGRES_DB: jusstudy
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --data-checksums"
-    secrets:
-      - pg_superuser_password 
-      - pg_migrator_password
-      - pg_app_password
-      - pg_readonly_password
+    env_file: ".env"
     volumes:
       - postgres_data:/var/lib/postgresql
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -89,7 +80,6 @@ services:
     - DB_USER=jusstudy_migrator
     - DB_HOST=postgres
     - DB_NAME=jusstudy
-    - DB_PASSWORD_FILE=/run/secrets/pg_migrator_password
     - REDIS_URL=redis://default@redis:6379/0
     networks:
       - backend
@@ -227,12 +217,3 @@ volumes:
   loki-data:
   grafana-data:
   alloy-data:
-secrets:
-  pg_superuser_password:
-    file: ./secrets/pg_superuser_password
-  pg_migrator_password:
-    file: ./secrets/pg_migrator_password
-  pg_app_password:
-    file: ./secrets/pg_app_password
-  pg_readonly_password:
-    file: ./secrets/pg_readonly_password

@@ -32,5 +32,5 @@ USER 1000
 
 EXPOSE 3000
 
-ENTRYPOINT ["/entrypoint.sh"]
+# ENTRYPOINT ["/entrypoint.sh"]
 CMD ["bun", "run", "server/src/index.ts"]
