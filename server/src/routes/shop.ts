@@ -44,13 +44,16 @@ export const shopRoute = new Hono<Env>()
 					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 
-				await tx
-					.insert(regionalItemAvailabilities)
-					.values(Object.entries(data.regions).map(([regionId, av]) => ({
-						itemId: newItem.id,
-						regionId,
-						...av
-					})))
+				const regionRows = Object.entries(data.regions).map(([regionId, av]) => ({
+					...av,
+					itemId: newItem.id,
+					regionId,
+				}))
+				if (regionRows.length !== 0) {
+					await tx
+						.insert(regionalItemAvailabilities)
+						.values(regionRows)
+				}
 
 
 				if (!options || options.length === 0) return c.json({ shopItem: newItem }, 201)
