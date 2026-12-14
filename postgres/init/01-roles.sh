@@ -4,9 +4,9 @@ set -eu
 psql -v ON_ERROR_STOP=1 \
   --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v dbname="$POSTGRES_DB" \
-  -v migrator_pw="$(cat /run/secrets/pg_migrator_password)" \
-  -v app_pw="$(cat /run/secrets/pg_app_password)" \
-  -v ro_pw="$(cat /run/secrets/pg_readonly_password)" <<'EOSQL'
+  -v migrator_pw="$POSTGRES_MIGRATOR_PW" \
+  -v app_pw="$POSTGRES_APP_PW" \
+  -v ro_pw="$POSTGRES_READONLY_PW" <<'EOSQL'
 
 -- lock down defaults
 REVOKE ALL ON DATABASE :"dbname" FROM PUBLIC;

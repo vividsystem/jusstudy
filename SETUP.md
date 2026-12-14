@@ -108,7 +108,8 @@ Use `cd server && bun run src/db/migrate.ts` exclusively or `cd server && bunx d
 The `server/.env` and `client/.env` variables still have to be set.
 `OTEL_EXPORTER_OTLP_ENDPOINT`, `BOT_HOST`, `NODE_ENV` get set automatically and don't have to be set in `.env`
 #### Production
-Add a `.env` file with `GRAFANA_ADMIN_PASSWORD`.
+Add a `.env` file with `GRAFANA_ADMIN_PASSWORD`, `POSTGRES_MIGRATOR_PW`, `POSTGRES_APP_PW`, `POSTGRES_READONLY_PW`, `POSTGRES_PASSWORD`.
+Also make sure to set `DATABASE_MIGRATOR_URL` for the server/migrate
 Make sure you setup a firewall like `ufw` and only allow `8080` and block the grafana ui (use a vpn to access)
 
 If you want to run a postgres instance as well you can use the `postgres` service for an easily deployable option.
@@ -118,7 +119,6 @@ If you want to run a postgres instance as well you can use the `postgres` servic
 > [!WARNING]
 > The docker compose does not setup database backups automatically.
 
-You will have to populate the secrets(in `secrets/`): `pg_superuser_password`, `pg_migrator_password`, `pg_readonly_password`, `pg_app_password`.
 When using `--build` you have to add `VITE_CLIENT_URL` and `VITE_SERVER_URL` to your root .env
 ```bash
 docker compose -f prod.compose.yml up frontend -d
