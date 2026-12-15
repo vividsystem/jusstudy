@@ -5,7 +5,9 @@
   "types": "dist/index.d.ts",
   "scripts": {
     "build": "tsc",
-    "dev": "bun --watch run src/index.ts & tsc --watch"
+    "dev": "bun --watch run src/index.ts & tsc --watch",
+		"db:genmigration": "bunx drizzle-kit generate",
+		"db:migrate": "bun run src/services/db/migrate.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.7",

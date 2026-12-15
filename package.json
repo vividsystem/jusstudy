@@ -25,7 +25,8 @@
     "_postinstall": "TURBO_TELEMTRY_DISABLED=1 turbo build --filter=shared --filter=server",
     "docs:dev": "cd client && bun run docs:dev",
     "docs:build": "cd client && bun run docs:build",
-    "docs:preview": "cd client && bun run docs:preview"
+    "docs:preview": "cd client && bun run docs:preview",
+		"db:migrate": "cd server && bun run db:migrate",
   },
   "keywords": [
     "bun",
