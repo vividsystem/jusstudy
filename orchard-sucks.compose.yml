@@ -53,9 +53,8 @@ services:
   emi:
     build:
       context: ./emi
-      dockerfile: ./emi/Prod.dockerfile
+      dockerfile: ./Prod.dockerfile
     restart: unless-stopped
-    env_file: "./emi/.env"
     networks:
       - backend
 networks:
