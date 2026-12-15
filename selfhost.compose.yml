@@ -73,15 +73,11 @@ services:
     profiles: ["tools"]
     working_dir: /app/server
     command: bun run src/services/db/migrate.ts
-    env_file: "./server/.env"
     environment:
-    - OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318
-    - BOT_HOST=http://emi:8000
     - NODE_ENV=production
     - DB_USER=jusstudy_migrator
     - DB_HOST=postgres
     - DB_NAME=jusstudy
-    - REDIS_URL=redis://default@redis:6379/0
     networks:
       - backend
     depends_on:

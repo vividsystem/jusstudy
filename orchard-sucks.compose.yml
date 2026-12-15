@@ -63,6 +63,9 @@ services:
       context: ./emi
       dockerfile: ./Prod.dockerfile
     restart: unless-stopped
+    environment:
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
     networks:
       - backend
 networks:
