@@ -73,11 +73,11 @@ const app = new Hono<Env>().basePath("/api")
 	.on(["POST", "GET"], "/auth/*", (c) => {
 		return auth.handler(c.req.raw)
 	})
-	.use(rateLimiter())
 
 	.get("/status", (c) => {
 		return c.json({ message: "Up and running!" }, 200)
 	})
+	.use(rateLimiter())
 	.route("/projects", projectsRoute)
 	.route("/users", usersRoutes)
 	.route("/shop", shopRoute)
