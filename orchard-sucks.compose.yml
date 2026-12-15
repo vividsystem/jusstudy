@@ -15,10 +15,17 @@ services:
       - BOT_HOST=http://emi:8000
       - NODE_ENV=production
       - REDIS_URL=redis://default@redis:6379/0
+      - CLIENT_URL=https://jus-study.hackclub.com
+      - SERVER_URL=https://jus-study.hackclub.com
     networks:
       - public
       - backend
       - observability
+    deploy:
+      resources:
+        limits:
+          cpu: "1"
+          memory: 512M
     depends_on:
       emi:
         condition: service_started
