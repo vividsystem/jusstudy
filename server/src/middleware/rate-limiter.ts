@@ -40,7 +40,7 @@ export const rateLimiter = (): MiddlewareHandler<Env> => {
 	return async (c, next) => {
 		const user = c.get("user")
 		if (!user) {
-			const ip = c.req.header("X-Real-IP") || getConnInfo(c).remote.address
+			const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Real-IP") || getConnInfo(c).remote.address
 
 			if (!ip) {
 				return c.json({ message: "Something went wrong" }, 500)

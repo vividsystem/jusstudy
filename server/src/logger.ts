@@ -5,7 +5,7 @@ import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions"
 
 const transport = pino.transport({
 	targets: [
-		{
+		...(ENV.OTEL_EXPORTER_OTLP_ENDPOINT ? [{
 			target: "pino-opentelemetry-transport",
 			options: {
 				resourceAttributes: {
@@ -13,7 +13,7 @@ const transport = pino.transport({
 					...ENV.OTEL_RESOURCE_ATTRIBUTES
 				}
 			}
-		},
+		}] : []),
 		...(process.env.NODE_ENV === "development" ? [{
 			target: "pino-pretty"
 		}] : [{
