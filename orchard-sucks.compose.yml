@@ -17,6 +17,7 @@ services:
       - REDIS_URL=redis://default@redis:6379/0
       - CLIENT_URL=https://jus-study.hackclub.com
       - SERVER_URL=https://jus-study.hackclub.com
+      - CORS_ORIGIN=https://jus-study.hackclub.com
     networks:
       - public
       - backend
