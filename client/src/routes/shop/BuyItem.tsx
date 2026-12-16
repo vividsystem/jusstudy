@@ -6,7 +6,7 @@ import { queryClient } from "@client/lib/query-client"
 import { useUser } from "@client/lib/useUser"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import type { InferResponseType } from "hono"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Navigate, useNavigate, useRevalidator } from "react-router"
 import type { Route } from "./+types/BuyItem"
 
@@ -77,19 +77,22 @@ export function ShopItemContainer({ item, userCoins, regionId, availability }: S
 	const navigate = useNavigate()
 	const [quantity, setQuantity] = useState(1)
 	const [opts, setOpts] = useState<{ optionId: string, variantId: string, additionalPrice: number }[]>([])
-	const [variantPrice, setVariantPrice] = useState(0)
 
+	const variantPrice = useMemo(
+		() => opts.reduce((acc, o) => acc + o.additionalPrice, 0),
+		[opts]
+	)
 
 	const setOption = (oId: string, vId: string) => {
-		const opt = opts.find((o) => o.optionId === oId)
-		const addPrice = item.options.find((o) => o.id === oId)?.variants.find((v) => v.id === vId)?.prices[regionId] || 0
-		if (!opt) {
-			setOpts((prev) => [...prev, { optionId: oId, variantId: vId, additionalPrice: addPrice }])
-		} else {
-			setOpts((prev) => prev.map((ov) => ov.optionId === oId ? { ...ov, variantId: vId, additionalPrice: addPrice } : ov))
-		}
+		const additionalPrice =
+			item.options.find((o) => o.id === oId)?.variants.find((v) => v.id === vId)?.prices[regionId] ?? 0
 
-		setVariantPrice(opts.reduce((acc, o) => acc + o.additionalPrice, 0))
+		setOpts((prev) => {
+			const next = { optionId: oId, variantId: vId, additionalPrice }
+			return prev.some((o) => o.optionId === oId)
+				? prev.map((o) => (o.optionId === oId ? next : o))
+				: [...prev, next]
+		})
 	}
 
 
