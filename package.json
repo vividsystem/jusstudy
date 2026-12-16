@@ -1,10 +1,9 @@
 {
   "name": "jusstudy",
   "version": "0.5.1",
-  "description": "A monorepo template built with Bun, Hono, Vite, and React",
-  "author": "Steve Simkins",
+  "description": "The code for the jusstudy ysws",
+  "author": "vividsystem",
   "license": "MIT",
-  "homepage": "https://github.com/stevedylandev/bhvr",
   "packageManager": "bun@1.2.4",
   "workspaces": [
     "./server",
@@ -26,7 +25,7 @@
     "docs:dev": "cd client && bun run docs:dev",
     "docs:build": "cd client && bun run docs:build",
     "docs:preview": "cd client && bun run docs:preview",
-		"db:migrate": "cd server && bun run db:migrate",
+		"db:migrate": "cd server && bun run db:migrate"
   },
   "keywords": [
     "bun",
