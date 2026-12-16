@@ -19,7 +19,7 @@ A study focused [YSWS](https://ysws.hackclub.com/)
 3. Voting
     - A user is presented with 4 projects (a voting round). Each project can be given a score from 0 to 20. The sum of all scores is fixed each round
     - ranking is done using the [Weng-Ling Baysian Ranking Algorithm](https://www.csie.ntu.edu.tw/~cjlin/papers/online_ranking/online_journal.pdf).
-    - once the certainty increases to a certain treshold the project gets passed into the next phase 
+    - once the certainty increases to a certain threshold the project gets passed into the next phase 
 4. Fraud review
     - projects are reviewed externally to ensure everyone has actual done the work they claim
 5. Pre-Payout (users have to vote themselves to unlock their payouts)

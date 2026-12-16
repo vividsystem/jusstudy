@@ -106,7 +106,7 @@ Use `cd server && bun run src/db/migrate.ts` exclusively or `cd server && bunx d
 ## Deployment
 ### Docker
 The `server/.env` and `client/.env` variables still have to be set.
-`OTEL_EXPORTER_OTLP_ENDPOINT`, `BOT_HOST`, `NODE_ENV` get set automatically and don't have to be set in `.env`
+`OTEL_EXPORTER_OTLP_ENDPOINT`, `BOT_HOST`, `NODE_ENV` get set automatically and don't have to be set.
 #### Production
 Add a `.env` file with `GRAFANA_ADMIN_PASSWORD`, `POSTGRES_MIGRATOR_PW`, `POSTGRES_APP_PW`, `POSTGRES_READONLY_PW`, `POSTGRES_PASSWORD`.
 Also make sure to set `DB_PASSWORD` for the server/migrate
