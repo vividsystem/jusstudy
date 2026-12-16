@@ -64,11 +64,12 @@ const robertIntegrationRoute = new Hono<Env>()
 			if (!timestamp || !signature) return c.json({ message: "Unauthenticated" }, 401)
 			const nowSeconds = Date.now() / 1000
 			if (Math.abs(nowSeconds - Number(timestamp)) > TOLERANCE_SECONDS) return c.json({ message: "Unauthenticated" }, 401)
+			const textBody = await c.req.text()
 			const expected =
-				'sha256=' + createHmac('sha256', ENV.FRAUD_SIGNING_SECRET).update(`${timestamp}.${c.req.raw.body}`).digest('hex')
+				'sha256=' + createHmac('sha256', ENV.FRAUD_SIGNING_SECRET).update(`${timestamp}.${textBody}`).digest('hex')
 			const a = Buffer.from(expected)
 			const b = Buffer.from(signature)
-			if (a.length !== b.length || !timingSafeEqual(a, b)) return c.json({ message: "Bad request" }, 400)
+			if (a.length !== b.length || !timingSafeEqual(a, b)) return c.json({ message: "Bad request" }, 401)
 
 			const payload = c.req.valid("json")
 			if (payload.event === "ping") {
