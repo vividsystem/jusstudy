@@ -15,6 +15,7 @@ interface AdminShopItemBoxProps {
 		description: string;
 		prices: Availability[];
 		image: string | null;
+		available: boolean
 	}
 	regions: { id: string, name: string }[]
 	onDelete: (id: string) => void
@@ -30,11 +31,11 @@ export function AdminShopItemBox(props: AdminShopItemBoxProps) {
 			</div>
 			<div>
 				<div className="h-1/2 flex flex-col items-start">
-					<h2 className="text-egg-yellow text-2xl">{props.item.name}</h2>
+					<h2 className="text-egg-yellow text-2xl">{props.item.name} {!props.item.available && "(RETIRED)"}</h2>
 					<p className="text-xl text-beige">{props.item.description}</p>
 					{props.item.prices.length !== 0 ? (<>
 
-						<p className="text-xl text-beige">Qty: {props.item.prices.map(p => `${p.quantity || "∞"} (${props.regions.find(r => r.id === p.regionId)!.name})`) || "∞"}</p>
+						<p className="text-xl text-beige">Qty: {props.item.prices.map(p => `${p.quantity ?? "∞"} (${props.regions.find(r => r.id === p.regionId)!.name})`) || "∞"}</p>
 						<p className="text-xl text-beige">Price: {props.item.prices.map(p => `${p.price} (${props.regions.find(r => r.id === p.regionId)!.name})`)}</p>
 					</>) : (
 						<p className="text-xl text-red-400 underline">not available in any regions</p>
