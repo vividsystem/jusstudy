@@ -113,7 +113,7 @@ export const shopRoute = new Hono<Env>()
 			const query = c.req.valid("query")
 
 			const items = await db
-				.select({ ...getTableColumns(shopItems) })
+				.select()
 				.from(shopItems)
 			if (!query.withRegionAvailabilities) {
 				return c.json({ items: (items as (typeof items[number] & { prices: null })[]) }, 200)
