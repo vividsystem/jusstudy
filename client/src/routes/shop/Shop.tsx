@@ -80,7 +80,7 @@ function Page({ userCoins, userRegion, regions }: { userCoins: number, userRegio
 				)
 			}
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4 items-center">
-				{shopItems && shopItems?.length != 0 ? shopItems.map(item => (
+				{shopItems && shopItems?.length != 0 ? shopItems.filter(i => i.available).map(item => (
 					<ShopItemBox item={item} key={item.id} />
 				)) : (
 					<p>No items in shop yet</p>
