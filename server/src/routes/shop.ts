@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { NewOptionRequestSchema, NewShopItemRequestSchema, NewShopItemResponse, NewOptionResponseSchema, NewVariantRequestSchema, UpdateShopItemRequest, ShopItemsResponseSchema, ShopItemByIdResponseSchema, NewVariantResponseSchema, UpdateShopItemResponseSchema, AddRegionAvailabilityToItemRequestSchema, RegionalAvailabilitiesByItemResponseSchema, AddRegionAvailabilityToVariantRequestSchema } from "@shared/validation"
 import db from "@server/services/db";
 import { itemVariants, regionalItemAvailabilities, regionalItemVariantAvailabilities, shopItemOptions, shopItems } from "@server/services/db/schema";
-import { eq, getTableColumns, inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import type { Env } from "..";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, singleMessageSchema, successResponse, unauthorizedError } from "@server/lib/responses";
 import { orderRoutes } from "./orders";
