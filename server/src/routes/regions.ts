@@ -83,7 +83,36 @@ export const regionRoutes = new Hono<Env>()
 				})
 				.from(shopItems)
 				.innerJoin(regionalItemAvailabilities, eq(shopItems.id, regionalItemAvailabilities.itemId))
-				.where(eq(regionalItemAvailabilities.regionId, id))
+				.where(and(
+					eq(regionalItemAvailabilities.regionId, id),
+					eq(regionalItemAvailabilities.available, true)
+				))
+
+
+			return c.json({ items }, 200)
+		})
+	.get("/:id/items/retired",
+		describeRoute({
+			responses: {
+				200: successResponse(RegionalItemsResponseSchema)
+			}
+		}),
+		async (c) => {
+			const { id } = c.req.param()
+			const { createdAt, itemId, regionId, ...av } = getTableColumns(regionalItemAvailabilities)
+			const items = await db
+				.select({
+					...(getTableColumns(shopItems)),
+					availableSince: createdAt,
+					...av
+
+				})
+				.from(shopItems)
+				.innerJoin(regionalItemAvailabilities, eq(shopItems.id, regionalItemAvailabilities.itemId))
+				.where(and(
+					eq(regionalItemAvailabilities.regionId, id),
+					eq(regionalItemAvailabilities.available, false)
+				))
 
 
 			return c.json({ items }, 200)
