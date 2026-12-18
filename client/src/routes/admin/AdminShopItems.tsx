@@ -6,7 +6,6 @@ import { client } from "@client/lib/api-client"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { Plus } from "lucide-react"
 import { useState, useRef } from "react"
-import { useNavigate } from "react-router"
 
 export default function AdminShopItems() {
 
@@ -40,9 +39,7 @@ export default function AdminShopItems() {
 }
 
 function RegionalItems({ regions }: { regions: { id: string, name: string }[] }) {
-	const navigate = useNavigate()
-
-	const { isPending: itemsPending, data: shopItems } = useQuery({
+	const { isPending: itemsPending, data: shopItems, refetch: refetchShopItems } = useQuery({
 		queryKey: ["shopItems"],
 		queryFn: async () => {
 			const res = await client.api.shop.items.$get({ query: { withRegionAvailabilities: "" } })
@@ -62,8 +59,7 @@ function RegionalItems({ regions }: { regions: { id: string, name: string }[] })
 				throw new Error(data.message)
 			}
 
-			navigate("/admin/shop")
-
+			refetchShopItems()
 		}
 	})
 
