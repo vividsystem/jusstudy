@@ -34,8 +34,8 @@ export function AdminShopItemBox(props: AdminShopItemBoxProps) {
 					<p className="text-xl text-beige">{props.item.description}</p>
 					{props.item.prices.length !== 0 ? (<>
 
-						<p className="text-xl text-beige">Qty: {props.item.prices.map(p => `${p.quantity ?? "∞"} (${props.regions.find(r => r.id === p.regionId)!.name})`) || "∞"}</p>
-						<p className="text-xl text-beige">Price: {props.item.prices.map(p => `${p.price} (${props.regions.find(r => r.id === p.regionId)!.name})`)}</p>
+						<p className="text-xl text-beige flex gap-1">Quantities: {props.item.prices.map(p => (<><span>{p.quantity ?? "∞"} ({props.regions.find(r => r.id === p.regionId)!.name})</span></>))}</p>
+						<p className="text-xl text-beige flex gap-1">Price: {props.item.prices.map(p => (<><span>{p.price} ({props.regions.find(r => r.id === p.regionId)!.name})</span></>))}</p>
 					</>) : (
 						<p className="text-xl text-red-400 underline">not available in any regions</p>
 					)}
