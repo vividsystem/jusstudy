@@ -8,4 +8,6 @@ export const projectCategoryValues = ["CAD", "Game Development", "Web Developmen
 
 export const shipStatusValues = ["pre-initial", "voting", "pre-fraud", "failed", "pre-payout", "finished"] as const
 
-export const timeEntryTypeValues = ["devlog", "manual", "htlink"] as const
+export const timeEntryTypeValues = ["software-devlog", "hardware-devlog", "manual", "htlink"] as const
+
+export const devlogTypeValues = ["hardware", "software"] as const

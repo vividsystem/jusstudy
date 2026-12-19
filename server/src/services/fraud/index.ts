@@ -5,6 +5,7 @@ import { ENV } from "@server/lib/config"
 import { externalTracer, withSpan } from "@server/services/observability"
 import { fraudReviewFailures } from "@server/services/observability/metrics"
 import { SpanKind } from "@opentelemetry/api"
+import { isHardware } from "@shared/validation"
 
 type BaseFraudRequestBody = {
 	name: string
@@ -107,7 +108,7 @@ export async function requestFraudReview(shipId: string, projectId: string, star
 		}
 	}
 	let reqBody: FraudRequestBody;
-	if (fraudReviewInfo.category === "PCB Design" || fraudReviewInfo.category === "CAD") {
+	if (isHardware((fraudReviewInfo.category))) {
 		reqBody = await handleHardwareRequests(base, shipId, startDate, endDate, qo)
 
 	} else {

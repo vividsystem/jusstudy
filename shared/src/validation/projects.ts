@@ -1,6 +1,9 @@
 import { projectCategoryValues } from "@shared/vars"
 import z from "zod"
 
+export function isHardware(category: typeof projectCategoryValues[number]) {
+	return category === "PCB Design" || category === "CAD"
+}
 
 export const projectSchema = z.object({
 	id: z.uuid(),

@@ -3,6 +3,7 @@ import { ImageUpload } from "@client/components/FileUpload"
 import { client } from "@client/lib/api-client"
 import { secondsToFormatTime } from "@client/lib/time"
 import { NewDevlogRequestSchema } from "@shared/validation/devlogs"
+import { isHardware } from "@shared/validation/projects"
 import { useMutation, useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 import { useNavigate } from "react-router"
@@ -10,6 +11,7 @@ import z from "zod"
 import type { Route } from "./+types/NewDevlog"
 import { projectQuery } from "./ProjectDetails"
 import PageHeader from "@client/components/PageHeaders"
+import { Input } from "@client/components/Input"
 
 export default function NewDevlog({ params: { projectId } }: Route.ComponentProps) {
 	const navigate = useNavigate()
@@ -17,6 +19,7 @@ export default function NewDevlog({ params: { projectId } }: Route.ComponentProp
 	const [images, setImages] = useState<File[]>([])
 	const [form, setForm] = useState<{
 		content?: string
+		hoursJournaled?: number
 	}>({})
 	const { data: project } = useQuery(projectQuery(projectId))
 	const { mutate: createDevlog } = useMutation({
@@ -60,9 +63,20 @@ export default function NewDevlog({ params: { projectId } }: Route.ComponentProp
 	return (
 		<main className="p-4 w-full min-h-screen flex flex-col items-center gap-4">
 			<PageHeader>New Devlog ({project?.unloggedTime ? secondsToFormatTime(project.unloggedTime) : "time not available"})</PageHeader>
-			<textarea onInput={(ev) => setForm({ content: ev.currentTarget.value })} className="w-1/2 bg-dark-red min-h-1/2 rounded-4xl p-4 text-egg-yellow" placeholder="Write about what you did..." minLength={100}>
+			<textarea onInput={(ev) => setForm((p) => ({ ...p, content: ev.currentTarget.value }))} className="w-1/2 bg-dark-red min-h-1/2 rounded-4xl p-4 text-egg-yellow" placeholder="Write about what you did..." minLength={100}>
 			</textarea>
 			<ImageUpload onUpdate={(fs) => setImages(fs)} />
+
+			{project?.category && isHardware(project.category) && (
+				<Input
+					type="number"
+					name="hours"
+					placeholder=""
+					step={"0.1"}
+					label="Hours to log"
+					onInput={(val) => setForm((p) => ({ ...p, hoursJournaled: Number(val) }))}
+				/>
+			)}
 
 			<Button onClick={async (ev) => {
 				ev.preventDefault()

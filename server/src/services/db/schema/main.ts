@@ -3,7 +3,7 @@ import { users } from "./auth";
 import { isNull, relations, sql } from "drizzle-orm";
 import { shopOrders } from "./shop";
 import { timeEntries, timeHackatimeLinks } from "./time";
-import { projectCategoryValues, shipStatusValues } from "@shared/vars";
+import { devlogTypeValues, projectCategoryValues, shipStatusValues } from "@shared/vars";
 
 export const categoryEnum = pgEnum("category", projectCategoryValues)
 
@@ -30,12 +30,14 @@ export const projectsRelations = relations(projects, ({ many }) => ({
 	hackatimeLinks: many(timeHackatimeLinks)
 }));
 
+export const devlogTypes = pgEnum("devlog_types", devlogTypeValues)
 
 export const devlogs = pgTable("project_devlogs", {
 	id: uuid().defaultRandom().primaryKey(),
 	createdAt: timestamp().defaultNow().notNull(),
 	projectId: uuid().references(() => projects.id, { onDelete: "cascade" }).notNull(),
 	timeEntryId: uuid().references(() => timeEntries.id).notNull(),
+	type: devlogTypes().notNull().default("software"),
 	content: text().notNull(),
 })
 

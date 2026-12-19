@@ -1,9 +1,8 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
 import db from "@server/services/db";
-import { devlogAttachments, devlogs, projects, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema";
-import { singleProjectTime } from "@server/services/hackatime/client";
-import { DevlogResponseSchema, NewDevlogRequestSchema, NewDevlogResponseSchema, RecentDevlogsResponseSchema } from "@shared/validation";
-import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { devlogAttachments, devlogs, projects, timeEntries, users } from "@server/services/db/schema";
+import { DevlogResponseSchema, NewDevlogRequestSchema, NewDevlogResponseSchema, RecentDevlogsResponseSchema, isHardware } from "@shared/validation";
+import { desc, eq, getTableColumns, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import type { Env } from "..";
 import { uploadDevlogAttachmentToCDN, validImageFormats } from "@server/services/cdn";
@@ -12,9 +11,9 @@ import { MAX_FILE_SIZE } from "@shared/vars";
 import z from "zod";
 import { mapAttachmentsToDevlogs } from "@server/lib/devlogs";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
-import { getHackatimeAccessToken } from "@server/lib/auth";
-import { HTTPException } from "hono/http-exception";
 import { loggedInAndEligible } from "@server/middleware/auth";
+import { createHardwareDevlog, createSoftwareDevlog } from "@server/services/db/helpers/devlogs";
+import { getProjectHackatimeTime } from "@server/lib/time";
 
 
 const recentDevlogQuerySchema = z.object({
@@ -138,7 +137,8 @@ export const projectDevlogsRoute = new Hono<Env>()
 					"Bad request",
 					"Hackatime account needs to be linked!",
 					"Hackatime projects need to be linked!",
-					"No time that could be logged"
+					"No time that could be logged",
+					"You must specify hours to log for hardware projects"
 				]),
 				500: internalServerError
 			}
@@ -162,87 +162,23 @@ export const projectDevlogsRoute = new Hono<Env>()
 				return c.json({ message: "Forbidden" }, 403)
 			}
 
-			const token = await getHackatimeAccessToken(c.req.raw.headers)
-			if (!token) {
-				return c.json({ message: "Hackatime account needs to be linked!" }, 400)
-			}
-
-			const links = await db
-				.select({ name: timeHackatimeLinks.hackatimeProjectName })
-				.from(timeHackatimeLinks)
-				.where(eq(timeHackatimeLinks.projectId, projectId))
-
-			if (links.length === 0) {
-				return c.json({ message: "Hackatime projects need to be linked!" }, 400)
-			}
-
-			const stats = await singleProjectTime(token.accessToken, links.map((l) => l.name))
-			if (!stats.ok) {
-				logger.error({ project, data, links }, stats.error)
-				return c.json({ message: "Hackatime fetching went wrong" }, 500)
-			}
-
-
-			const devlog = await db.transaction(async (tx) => {
-				// lock project
-				await tx
-					.select({ id: projects.id })
-					.from(projects)
-					.where(eq(projects.id, project.id))
-					.for("update")
-				const [lastEntry] = await tx
-					.select()
-					.from(timeEntries)
-					.where(eq(timeEntries.projectId, project.id))
-					.orderBy(desc(timeEntries.createdAt))
-					.limit(1)
-
-
-				const offsetTime = lastEntry?.timeAnchor || 0
-				if (stats.data.time <= offsetTime) {
-					throw new HTTPException(400, { message: "No time that could be logged" })
+			if (!isHardware(project.category)) {
+				const stats = await getProjectHackatimeTime(projectId, c.req.raw.headers, { logger })
+				if (stats === null) {
+					return c.json({ message: "Hackatime projects need to be linked!" }, 400)
 				}
 
-				const duration = (stats.data.time - offsetTime)
+				const devlog = await createSoftwareDevlog(project.id, user.id, stats.time, data.content, { logger })
 
-				const [entry] = await tx.insert(timeEntries).values({
-					projectId: project.id,
-					createdBy: user.id,
-					duration,
-					timeAnchor: stats.data.time,
-					type: "devlog"
-				}).returning()
-				if (!entry) {
-					logger.error({ project, data, links, stats, entry }, "Coudnt insert time entry for devlog")
-					throw new HTTPException(500, { message: "Something went wrong" })
-				}
+				return c.json({ devlog: devlog }, 201)
+			} else {
+				if (!data.hoursJournaled) return c.json({ message: "You must specify hours to log for hardware projects" }, 400)
 
-				const [devlog] = await tx.insert(devlogs).values({
-					...data,
-					timeEntryId: entry.id,
-					projectId: projectId,
-				}).returning()
-				if (!devlog) {
-					logger.error({ project, data, links, entry, devlog }, "Couldnt insert devlog")
-					throw new HTTPException(500, { message: "Something went wrong" })
-				}
+				const devlog = await createHardwareDevlog(project.id, user.id, data.hoursJournaled, data.content, { logger })
 
-				await tx
-					.update(projects)
-					.set({
-						totalTime: sql`${projects.totalTime} + ${duration}`
-					})
-					.from(timeEntries)
-					.where(and(
-						eq(projects.id, project.id),
-						eq(timeEntries.projectId, project.id)
-					))
+				return c.json({ devlog: devlog }, 201)
+			}
 
-				return devlog
-			})
-
-
-			return c.json({ devlog: devlog }, 201)
 		})
 	.get(
 		"/",

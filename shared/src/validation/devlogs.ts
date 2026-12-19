@@ -19,7 +19,8 @@ export const attachmentSchema = z.object({
 export type Attachment = z.infer<typeof attachmentSchema>
 
 export const NewDevlogRequestSchema = z.object({
-	content: z.string().min(100).max(2048)
+	content: z.string().min(100).max(2048),
+	hoursJournaled: z.number().positive().max(10)
 })
 
 

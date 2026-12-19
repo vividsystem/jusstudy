@@ -2,8 +2,8 @@ import db from "@server/services/db";
 import { Hono } from "hono";
 import { describeRoute, validator as zValidator } from "hono-openapi"
 import { projectLocks, projects, projectShips, timeEntries, timeHackatimeLinks } from "@server/services/db/schema";
-import { and, desc, eq, getTableColumns, isNull, notInArray } from "drizzle-orm";
-import { HackatimeLinkRequestSchema, NewProjectRequestSchema, UpdateProjectRequestSchema, ProjectsResponseSchema, LocksResponseSchema, ProjectByIdResponseSchema, LocksByProjectIdResponseSchema, ActiveProjectLockResponseSchema, NewProjectResponseSchema, UpdateProjectResponseSchema } from "@shared/validation";
+import { and, desc, eq, getTableColumns, isNull, ne, notInArray } from "drizzle-orm";
+import { HackatimeLinkRequestSchema, NewProjectRequestSchema, UpdateProjectRequestSchema, ProjectsResponseSchema, LocksResponseSchema, ProjectByIdResponseSchema, LocksByProjectIdResponseSchema, ActiveProjectLockResponseSchema, NewProjectResponseSchema, UpdateProjectResponseSchema, isHardware } from "@shared/validation";
 import { projectDevlogsRoute } from "./devlogs";
 import { projectShipRoute } from "./ships";
 import { projectReviewsRoute } from "./reviews";
@@ -18,6 +18,7 @@ import { bodyLimit } from "hono/body-limit";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import { z } from "zod";
 import { uploadProjectBannerToCDN, validImageFormats } from "@server/services/cdn";
+import { getProjectHackatimeTime } from "@server/lib/time";
 
 
 export const projectsRoute = new Hono<Env>()
@@ -84,34 +85,13 @@ export const projectsRoute = new Hono<Env>()
 				return c.json({ project: { unloggedTime: null, ...project } }, 200)
 			}
 
-			const htLinks = await db
-				.select({ name: timeHackatimeLinks.hackatimeProjectName })
-				.from(timeHackatimeLinks)
-				.where(eq(timeHackatimeLinks.projectId, project.id))
+			const stats = await getProjectHackatimeTime(project.id, c.req.raw.headers, { logger })
 
-			if (htLinks.length === 0) {
-				return c.json({ project: { unloggedTime: null, ...project } }, 200)
-			}
-
-			const token = await getHackatimeAccessToken(c.req.raw.headers)
-			if (!token) {
-				return c.json({ message: "Hackatime account needs to be linked!" }, 400)
-			}
-
-			const stats = await singleProjectTime(token.accessToken, htLinks.map((l) => l.name))
-			if (!stats.ok) {
-				logger.error({ project, res_status: stats.res?.status, res_type: stats.res?.headers.get("Content-Type"), res_url: stats.res?.url }, stats.error)
-				return c.json({ message: "Hackatime fetching went wrong" }, 500)
-			}
-
-			const [lastEntry] = await db
-				.select()
-				.from(timeEntries)
-				.where(eq(timeEntries.projectId, project.id))
-				.orderBy(desc(timeEntries.createdAt))
-				.limit(1)
-
-			return c.json({ project: { ...project, unloggedTime: stats.data.time - (lastEntry?.timeAnchor || 0) } }, 200)
+			return c.json({
+				project: {
+					...project, unloggedTime: stats ? stats.time - project.totalTime : null
+				}
+			}, 200)
 		})
 	.get(
 		"/:id/locks",
@@ -258,7 +238,7 @@ export const projectsRoute = new Hono<Env>()
 		"/:id",
 		describeRoute({
 			responses: {
-				400: messageResponse("Bad request"),
+				400: messageResponse("Bad request", ["Bad request", "Cannot change project category once it has a hardware category"]),
 				401: unauthorizedError,
 				404: notFoundError,
 				403: messageResponse("Missing permissions", ["Forbidden", "Project locked.", "You cannot edit a project while its ship is ongoing"]),
@@ -287,6 +267,8 @@ export const projectsRoute = new Hono<Env>()
 				return c.json({ message: "Resource not found" }, 404)
 			} else if (project.creatorId != user.id) {
 				return c.json({ message: "Forbidden" }, 403)
+			} else if (isHardware(project.category) && data.category && !isHardware(data.category)) {
+				return c.json({ message: "Cannot change project category once it has a hardware category" }, 400)
 			}
 
 			const [ongoingShip] = await db
@@ -319,7 +301,13 @@ export const projectsRoute = new Hono<Env>()
 				.set({
 					...data,
 				})
-				.where(eq(projects.id, id))
+				.where(and(
+					eq(projects.id, id),
+					data.category && !isHardware(data.category) ? and(
+						ne(projects.category, "CAD"),
+						ne(projects.category, "PCB Design")
+					) : undefined
+				))
 				.returning()
 			if (!updatedProject) {
 				logger.error({ projectId: id }, "Couldn't update project")
@@ -337,7 +325,7 @@ export const projectsRoute = new Hono<Env>()
 				401: unauthorizedError,
 				404: notFoundError,
 				403: messageResponse("Missing permissions", ["Forbidden", "Project locked."]),
-				400: messageResponse("Bad request", ["This hackatime project has already been linked to another project!", "Hackatime account needs to be linked!", "Bad request"]),
+				400: messageResponse("Bad request", ["This hackatime project has already been linked to another project!", "Hackatime account needs to be linked!", "Bad request", "You cannot link hackatime on hardware projects"]),
 				500: internalServerError,
 				201: messageResponse("Success", ["Successfully linked"])
 			}
@@ -352,9 +340,10 @@ export const projectsRoute = new Hono<Env>()
 			const [project] = await db.select().from(projects).where(eq(projects.id, id))
 			if (!project) {
 				return c.json({ message: "Resource not found" }, 404)
-			}
-			if (project.creatorId != user.id) {
+			} else if (project.creatorId != user.id) {
 				return c.json({ message: "Forbidden" }, 403)
+			} else if (isHardware(project.category)) {
+				return c.json({ message: "You cannot link hackatime on hardware projects" }, 400)
 			}
 
 			const [lock] = await db
@@ -396,14 +385,16 @@ export const projectsRoute = new Hono<Env>()
 						eq(timeHackatimeLinks.userId, user.id)
 					))
 				if (alreadyExisting.length != 0) {
-					return c.json({ message: "This hackatime project has already been linked to another project!" }, 400)
+					throw new HTTPException(400, { message: "This hackatime project has already been linked to another project!" })
 				}
 				// lock project
-				await tx
-					.select({ id: projects.id })
+				const [p] = await tx
+					.select({ id: projects.id, category: projects.category })
 					.from(projects)
 					.where(eq(projects.id, project.id))
 					.for("update")
+				if (!p) throw new HTTPException(400, { message: "Resource not found" })
+				if (isHardware(p.category)) throw new HTTPException(400, { message: "You cannot link hackatime on hardware projects" })
 				const [prevEntry] = await tx
 					.select()
 					.from(timeEntries)
