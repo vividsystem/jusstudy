@@ -19,6 +19,7 @@ type InputProps = {
 	value?: number
 	className?: string
 	min?: string
+	max?: string
 	step?: string
 } & BaseInputProps | {
 	value?: string
@@ -33,7 +34,19 @@ export const Input = (props: InputProps) => {
 	return (
 		<div className="flex flex-col">
 			<label htmlFor={props.name}>{props.label}</label>
-			<input type={props.type} placeholder={props.placeholder} onInput={(ev) => props.onInput(ev.currentTarget.value)} className={`border-2 rounded-lg p-2 ${props.className}`} defaultValue={props.defaultValue} min={"min" in props ? props.min : undefined} step={"step" in props ? props.min : undefined} autoComplete={"autocomplete" in props ? props.autocomplete : undefined} id={props.id} value={props.value} />
+			<input
+				type={props.type}
+				placeholder={props.placeholder}
+				onInput={(ev) => props.onInput(ev.currentTarget.value)}
+				className={`border-2 rounded-lg p-2 ${props.className}`}
+				defaultValue={props.defaultValue}
+				min={"min" in props ? props.min : undefined}
+				step={"step" in props ? props.step : undefined}
+				max={"max" in props ? props.max : undefined}
+				autoComplete={"autocomplete" in props ? props.autocomplete : undefined}
+				id={props.id}
+				value={props.value}
+			/>
 		</div>
 	)
 }
