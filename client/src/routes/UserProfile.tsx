@@ -8,9 +8,9 @@ import { Clock, PieChart } from "lucide-react";
 import { useState } from "react";
 import { Navigate } from "react-router";
 import { secondsToFormatTime } from "@client/lib/time";
-import { DevlogCard } from "@client/components/devlogs/Card";
 import type { Route } from "./+types/UserProfile";
 import { queryClient } from "@client/lib/query-client";
+import { Timeline } from "@client/components/Timeline";
 
 
 export function CharacterSkeleton() {
@@ -168,7 +168,11 @@ export default function UserProfile({ params }: Route.ComponentProps) {
 					<Button onClick={() => setShowDevlogs(false)} className={`${!showDevlogs ? "bg-dark-red border-egg-yellow" : "bg-dark-brown border-light-brown"} border-4`}>Projects</Button>
 				</div>
 				{devlogs && projects && (showDevlogs
-					? (<DevlogTimeline devlogs={devlogs} user={user} />)
+					? (
+						<div className="w-full flex flex-col items-center text-4xl">
+							<Timeline devlogs={devlogs} user={user} />
+						</div>
+					)
 					: (<ProjectsGrid projects={projects} devlogs={devlogs || []} />)
 				)}
 			</div>
@@ -178,22 +182,6 @@ export default function UserProfile({ params }: Route.ComponentProps) {
 }
 
 type Devlogs = Extract<InferResponseType<typeof client.api.users[":id"]["devlogs"]["$get"]>, { devlogs: unknown }>["devlogs"]
-interface DevlogTimelineProps {
-	devlogs?: Devlogs
-	user?: Extract<InferResponseType<typeof client.api.users[":id"]["$get"]>, { user: unknown }>["user"]
-}
-
-function DevlogTimeline({ devlogs, user }: DevlogTimelineProps) {
-	return (
-		<div className="w-full flex flex-col items-center text-4xl">
-			{devlogs && devlogs.map((d) => <DevlogCard devlog={d} project={d.project} user={user} />)}
-			{devlogs?.length === 0 && (
-				<p>no devlogs yet...</p>
-			)}
-		</div>
-	)
-}
-
 interface ProjectsGridProps {
 	projects?: Extract<InferResponseType<typeof client.api.users[":id"]["projects"]["$get"]>, { userProjects: unknown }>["userProjects"]
 	devlogs: Devlogs
