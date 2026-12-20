@@ -74,7 +74,7 @@ export function DevlogCard({ devlog, project, user }: DevlogCardProps) {
 
 			)}
 
-			<p className="w-fit text-wrap">
+			<p className="w-fit text-wrap line-clamp-5 hover:line-clamp-none">
 				{devlog.content}
 			</p>
 
