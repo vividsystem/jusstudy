@@ -1,33 +1,29 @@
 import Button from "@client/components/Button"
 import RegionSelector from "@client/components/RegionSelector"
 import { authClient } from "@client/lib/auth-client"
-import { clientURL } from "@client/lib/urls"
-import { useQuery } from "@tanstack/react-query"
-import { useMemo, useState } from "react"
 import { client } from "@client/lib/api-client"
+import { clientURL } from "@client/lib/urls"
+import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useMemo, useState } from "react"
+import { userAccountsQuery } from "@client/lib/queries"
 import { queryClient } from "@client/lib/query-client"
 import { useRevalidator } from "react-router"
 import PageHeader from "@client/components/PageHeaders"
 
+const shopRegionsQuery = queryOptions({
+	queryKey: ["shopRegions"],
+	queryFn: async () => {
+		const res = await client.api.shop.regions.$get()
+		const data = await res.json()
+		return data.regions
+	}
+})
+
 function Onboarding() {
 	const { revalidate } = useRevalidator()
 	const [region, setRegion] = useState<string>()
-	const { data: accounts } = useQuery({
-		queryKey: ["userAccounts"],
-		queryFn: async () => {
-			const { data: accounts } = await authClient.listAccounts()
-			return accounts
-		}
-	})
-
-	const { data: regions } = useQuery({
-		queryKey: ["shopRegions"],
-		queryFn: async () => {
-			const res = await client.api.shop.regions.$get()
-			const data = await res.json()
-			return data.regions
-		}
-	})
+	const { data: accounts } = useQuery(userAccountsQuery)
+	const { data: regions } = useQuery(shopRegionsQuery)
 
 	const connected = useMemo(() => accounts?.some((a) => a.providerId === "hackatime"), [accounts])
 	const onRegionChange = async (value: string) => {

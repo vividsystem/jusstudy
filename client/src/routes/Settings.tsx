@@ -7,16 +7,11 @@ import { useUser } from "@client/lib/useUser";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { useNavigate } from "react-router";
+import { userAccountsQuery } from "@client/lib/queries"
 
 export default function Settings() {
 	const navigate = useNavigate()
-	const { data: accounts } = useQuery({
-		queryKey: ["userAccounts"],
-		queryFn: async () => {
-			const { data: accounts } = await authClient.listAccounts()
-			return accounts
-		}
-	})
+	const { data: accounts } = useQuery(userAccountsQuery)
 
 	const connected = useMemo(() => accounts?.some((a) => a.providerId === "hackatime"), [accounts])
 	const user = useUser()
@@ -28,11 +23,10 @@ export default function Settings() {
 		<div className="border-4 w-fit rounded-md bg-egg-yellow border-dark-red p-2 text-dark-red flex flex-col">
 			<h2 className="text-2xl">Personal Information</h2>
 			<span>{user.name}</span>
-
 			<span>{user.email}</span>
 			<span>{user.nickname}</span>
-
 		</div>
+
 		<div className="border-4 w-fit rounded-md bg-egg-yellow border-dark-red p-2 text-dark-red">
 			<h2 className="text-2xl">Hackatime</h2>
 			<div className="flex items-center">
