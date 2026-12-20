@@ -17,10 +17,10 @@ type ProjectCardProps = {
 
 export default function ProjectCard({ project, nDevlogs, editable }: ProjectCardProps) {
 	return (
-		<div className="border-5 rounded-2xl bg-dark-red text-egg-yellow p-4 w-fit max-w-2/3 flex flex-col gap-4">
+		<div className="border-5 rounded-2xl bg-dark-red text-egg-yellow p-4 w-fit max-w-5/7 flex flex-col gap-4 text-3xl">
 			<ProjectBanner url={project.banner ?? undefined} />
 			<div className="flex flex-row gap-16 justify-between items-center">
-				<h1 className="text-6xl w-fit">{project.name}</h1>
+				<h1 className="text-4xl w-fit">{project.name}</h1>
 				<div className="flex flex-row gap-4">
 					{editable && (
 						<Link to={`/projects/${project.id}/edit`} prefetch="viewport">
