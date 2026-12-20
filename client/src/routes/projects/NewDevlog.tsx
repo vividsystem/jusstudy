@@ -62,8 +62,8 @@ export default function NewDevlog({ params: { projectId } }: Route.ComponentProp
 
 	return (
 		<main className="p-4 w-full min-h-screen flex flex-col items-center gap-4">
-			<PageHeader>New Devlog ({project?.unloggedTime ? secondsToFormatTime(project.unloggedTime) : "time not available"})</PageHeader>
-			<textarea onInput={(ev) => setForm((p) => ({ ...p, content: ev.currentTarget.value }))} className="w-1/2 bg-dark-red min-h-1/2 rounded-4xl p-4 text-egg-yellow" placeholder="Write about what you did..." minLength={100}>
+			<PageHeader>New Devlog ({project?.unloggedTime ? secondsToFormatTime(project.unloggedTime) : "hackatime time not available"})</PageHeader>
+			<textarea onChange={(ev) => setForm((p) => ({ ...p, content: ev.target.value }))} className="w-1/2 bg-dark-red min-h-1/2 rounded-4xl p-4 text-egg-yellow" placeholder="Write about what you did..." minLength={100}>
 			</textarea>
 			<ImageUpload onUpdate={(fs) => setImages(fs)} />
 

@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import type { ProjectCategories } from "@server/services/db/schema";
-import { NewProjectRequestSchema } from "@shared/validation/projects";
+import { isHardware, NewProjectRequestSchema } from "@shared/validation/projects";
 import { projectCategoryValues } from "@shared/vars";
 import z from "zod";
 import { useErrors } from "@client/lib/context/ErrorContext";
@@ -90,15 +90,11 @@ export default function NewProjectPage() {
 					onInput={(description) => setForm({ ...form, description })}
 				/>
 
-				{/* TODO: add project banner upload */}
-
-
-
 				<div>
 					<label>Category</label>
-					<select className="border-2 border-egg-yellow p-4 w-full rounded-2xl" onChange={(ev) => setForm({ ...form, category: ev.currentTarget.value as ProjectCategories })}>
+					<select className="border-2 border-egg-yellow p-4 w-full rounded-2xl" onChange={(ev) => setForm({ ...form, category: ev.currentTarget.value as ProjectCategories })} defaultValue={"CAD"}>
 						{projectCategoryValues.map(category => (
-							<option value={category}>{category}</option>
+							<option key={category} value={category}>{category}</option>
 						))}
 					</select>
 				</div>
@@ -119,7 +115,9 @@ export default function NewProjectPage() {
 				/>
 
 
-				<HackatimeProjectSelector onSelect={(inp) => setHackatimeProjects(prev => [...prev, inp])} />
+				{!isHardware(form.category) && (
+					<HackatimeProjectSelector onSelect={(inp) => setHackatimeProjects(prev => [...prev, inp])} />
+				)}
 			</div>
 
 			<div className="flex flex-row-reverse justify-start gap-4 w-1/2">

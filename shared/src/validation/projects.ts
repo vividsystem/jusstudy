@@ -41,6 +41,8 @@ export const NewProjectRequestSchema = projectSchema.omit({
 	totalTime: true,
 	readmeLink: true,
 	banner: true,
+}).extend({
+	demoLink: z.url().optional()
 })
 
 export const NewProjectResponseSchema = z.object({

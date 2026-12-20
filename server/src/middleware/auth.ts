@@ -17,7 +17,7 @@ type Forbidden = TypedResponse<ErrorBody, 403, "json">
 export const loggedInAndEligible = createMiddleware<LoggedInEnv, string, {}, Unauthorized | Forbidden>(async (c, next) => {
 	const user = c.get("user")
 	if (!user) return c.json({ message: "Unauthorized" }, 401)
-	if (user.banned || !user.yswsEligible) return c.json({ message: "Forbidden" }, 403)
+	if ((user.banned || !user.yswsEligible) && user.type !== "admin") return c.json({ message: "Forbidden" }, 403)
 
 	await next()
 })
