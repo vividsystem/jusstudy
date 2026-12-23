@@ -1,0 +1,1 @@
+ALTER TABLE "users" ALTER COLUMN "coins" SET DATA TYPE real;
