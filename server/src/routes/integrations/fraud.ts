@@ -5,10 +5,12 @@ import { ENV } from "@server/lib/config";
 import z from "zod"
 import type { Env } from "@server/index";
 import db from "@server/services/db";
-import { externalFraudReviews, projectLocks, projects, projectShips, shopOrders, timeCorrections, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema";
-import { and, desc, eq, isNull, lt, notInArray, or } from "drizzle-orm";
+import { externalFraudReviews, projectLocks, projects, projectShips, projectStats, shopOrders, timeCorrections, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema";
+import { and, desc, eq, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { bumpStatus } from "@server/lib/ships";
 import { HTTPException } from "hono/http-exception";
+import { getCurrentShipTime, getShipTime } from "@server/services/db/helpers/time";
+import { calculatePayout } from "@server/lib/voting";
 
 const TOLERANCE_SECONDS = 300
 
@@ -127,26 +129,9 @@ const robertIntegrationRoute = new Hono<Env>()
 
 
 					if (payload.outcome.reviewFields.deflateHours > 0) {
-
-						const links = await tx
-							.select({ name: timeHackatimeLinks.hackatimeProjectName })
-							.from(timeHackatimeLinks)
-							.where(eq(timeHackatimeLinks.projectId, ship.projectId))
-
-						if (links.length === 0) {
-							logger.error({ ship, payload }, "Hackatime projects not linked in webhook")
-							throw new HTTPException(500, { message: "Something went wrong" })
-						}
-
 						const [lastEntry] = await tx.select().from(timeEntries)
 							.where(
-								and(
-									eq(timeEntries.projectId, ship.projectId),
-									or(
-										eq(timeEntries.type, "manual"),
-										lt(timeEntries.createdAt, ship.createdAt)
-									)
-								)
+								eq(timeEntries.projectId, ship.projectId),
 							)
 							.orderBy(desc(timeEntries.createdAt))
 							.limit(1)
@@ -155,12 +140,13 @@ const robertIntegrationRoute = new Hono<Env>()
 							throw new HTTPException(500, { message: "Something went wrong" })
 						}
 
+						const deflateSeconds = Math.round((-3600) * payload.outcome.reviewFields.deflateHours)
 
 						const [entry] = await tx
 							.insert(timeEntries)
 							.values({
 								type: "manual",
-								duration: (-3600) * payload.outcome.reviewFields.deflateHours,
+								duration: deflateSeconds,
 								projectId: ship.projectId,
 								timeAnchor: lastEntry.timeAnchor,
 							}).returning()
@@ -176,6 +162,34 @@ const robertIntegrationRoute = new Hono<Env>()
 								shipId: ship.id,
 								reason: payload.outcome.reviewFields.deflationReason,
 							})
+
+
+						const [p] = await tx
+							.update(projects)
+							.set({
+								totalTime: sql<number>`${projects.totalTime} - ${deflateSeconds}`
+							})
+							.from(timeEntries)
+							.where(and(
+								eq(projects.id, ship.projectId),
+								eq(timeEntries.projectId, ship.projectId)
+							)).returning()
+
+						const [pStats] = await tx.select().from(projectStats).where(eq(projectStats.projectId, ship.projectId))
+						if (!pStats) {
+							logger.error({ ship }, "Could not get project stats in fraud integration")
+							throw new HTTPException(500, { message: "Something went wrong" })
+						}
+
+						const t = await getShipTime(ship.id, tx)
+						if (!t.ok) throw new HTTPException()
+
+						const newPayout = calculatePayout(pStats.ordinal, 0, t.data.timeSpent)
+
+						await tx
+							.update(projectShips)
+							.set({ payout: newPayout })
+							.where(eq(projectShips.id, ship.id))
 					}
 
 					if (!externalRecord.passed) {
