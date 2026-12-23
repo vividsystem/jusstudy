@@ -54,7 +54,8 @@ export async function postFraudReviewRequest(body: FraudRequestBody) {
 				"Content-Type": "application/json",
 				"Authorization": `Bearer ${ENV.FRAUD_API_KEY}`
 			},
-			body: JSON.stringify(body)
+			body: JSON.stringify(body),
+			signal: AbortSignal.timeout(5000)
 		})
 		span.setAttributes({
 			"project.id": body.externalId,
@@ -109,7 +110,7 @@ export async function requestFraudReview(shipId: string, projectId: string, star
 	}
 	let reqBody: FraudRequestBody;
 	if (isHardware((fraudReviewInfo.category))) {
-		reqBody = await handleHardwareRequests(base, shipId, startDate, endDate, qo)
+		reqBody = await handleHardwareRequests(base, shipId, projectId, startDate, endDate, qo)
 
 	} else {
 		reqBody = await handleHackatimeRequests(base, qo)
@@ -124,12 +125,12 @@ export async function requestFraudReview(shipId: string, projectId: string, star
 	})
 }
 
-async function handleHardwareRequests(base: BaseFraudRequestBody, shipId: string, start: Date, end: Date, qo: QueryObject): Promise<FraudRequestBody> {
+async function handleHardwareRequests(base: BaseFraudRequestBody, shipId: string, projectId: string, start: Date, end: Date, qo: QueryObject): Promise<FraudRequestBody> {
 	const journal = await qo
 		.select({
 			content: devlogs.content,
 			loggedAt: devlogs.createdAt,
-			hours: sql<number>`${timeEntries.duration} / 3600`,
+			hours: sql<number>`round(${timeEntries.duration} / 3600.0, 2)`,
 			images: sql<string[]>`array(
 				select ${devlogAttachments.cdnURL}
 				from ${devlogAttachments}
@@ -139,6 +140,7 @@ async function handleHardwareRequests(base: BaseFraudRequestBody, shipId: string
 		.from(devlogs)
 		.innerJoin(timeEntries, eq(devlogs.timeEntryId, timeEntries.id))
 		.where(and(
+			eq(devlogs.projectId, projectId),
 			gt(devlogs.createdAt, start),
 			lt(devlogs.createdAt, end)
 		))
