@@ -5,11 +5,11 @@ import { ENV } from "@server/lib/config";
 import z from "zod"
 import type { Env } from "@server/index";
 import db from "@server/services/db";
-import { externalFraudReviews, projectLocks, projects, projectShips, projectStats, shopOrders, timeCorrections, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema";
+import { externalFraudReviews, projectLocks, projects, projectShips, projectStats, shopOrders, timeCorrections, timeEntries, users } from "@server/services/db/schema";
 import { and, desc, eq, isNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { bumpStatus } from "@server/lib/ships";
 import { HTTPException } from "hono/http-exception";
-import { getCurrentShipTime, getShipTime } from "@server/services/db/helpers/time";
+import { getShipTime } from "@server/services/db/helpers/time";
 import { calculatePayout } from "@server/lib/voting";
 
 const TOLERANCE_SECONDS = 300
@@ -163,8 +163,7 @@ const robertIntegrationRoute = new Hono<Env>()
 								reason: payload.outcome.reviewFields.deflationReason,
 							})
 
-
-						const [p] = await tx
+						await tx
 							.update(projects)
 							.set({
 								totalTime: sql<number>`${projects.totalTime} - ${deflateSeconds}`
