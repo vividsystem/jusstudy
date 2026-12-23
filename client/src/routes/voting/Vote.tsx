@@ -32,7 +32,12 @@ const defaultVote: VoteState = {
 }
 
 export default function VotePage() {
-	const [votes, setVotes] = useState<Record<number, VoteState>>({})
+	const [votes, setVotes] = useState<Record<number, VoteState>>({
+		1: { ...defaultVote },
+		2: { ...defaultVote },
+		3: { ...defaultVote },
+		4: { ...defaultVote },
+	})
 	const [index, setIndex] = useState(0);
 	const { data, isPending, refetch } = useQuery({
 		queryKey: ["vote"],
