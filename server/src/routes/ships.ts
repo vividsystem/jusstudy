@@ -45,7 +45,7 @@ export const shipsRoute = new Hono<Env>()
 				return c.json({ message: "Something went wrong" }, 500)
 			}
 
-			return c.json({ ship: { ...ship.ship, timeShipped: time.data } }, 200)
+			return c.json({ ship: { ...ship.ship, timeShipped: time.data.timeSpent } }, 200)
 		})
 
 	.get(
@@ -228,7 +228,7 @@ export const projectShipRoute = new Hono<Env>()
 						if (!time.ok) {
 							throw new Error(time.error.message)
 						}
-						return { ...s, timeShipped: time.data }
+						return { ...s, timeShipped: time.data.timeSpent }
 					}))
 				}, 200)
 			} catch (e) {
