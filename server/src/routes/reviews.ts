@@ -43,7 +43,7 @@ export const reviewsRoute = new Hono<Env>()
 				.innerJoin(projects, eq(projectShips.projectId, projects.id))
 				.where(and(
 					eq(projectShips.state, "pre-initial"),
-					q && q.category.length > 0 ? inArray(projects.category, q.category) : undefined
+					q?.category && q.category.length > 0 ? inArray(projects.category, q.category) : undefined
 				))
 				.orderBy(asc(projectShips.createdAt))
 

@@ -55,7 +55,7 @@ export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg
 }
 
 
-export async function getShipTime(shipId: string, tx: QueryObject, cfg?: HelperCfg): Promise<HelperReturn<number>> {
+export async function getShipTime(shipId: string, tx: QueryObject, cfg?: HelperCfg): Promise<HelperReturn<{ timeSpent: number, startDate: Date }>> {
 	const [ship] = await tx
 		.select()
 		.from(projectShips)
@@ -91,5 +91,7 @@ export async function getShipTime(shipId: string, tx: QueryObject, cfg?: HelperC
 		return { ok: false, error: { message: "Could not get time spent on ship", code: CODE_NOT_FOUND } }
 	}
 
-	return { ok: true, data: entry.timeSpent ?? 0 /* if the number of rows is 0 entry will return null*/ }
+	return {
+		ok: true, data: { timeSpent: entry.timeSpent ?? 0 /* if the number of rows is 0 entry will return null*/, startDate }
+	}
 }
