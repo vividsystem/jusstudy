@@ -108,6 +108,8 @@ export const projectShipRoute = new Hono<Env>()
 					throw new HTTPException(403, { message: "Forbidden" })
 				} else if (!project.banner) {
 					throw new HTTPException(400, { message: "Project banner for ship required" })
+				} else if (!project.demoLink) {
+					throw new HTTPException(400, { message: "Demo link required for ship" })
 				}
 
 				const [lock] = await tx
@@ -149,9 +151,7 @@ export const projectShipRoute = new Hono<Env>()
 					.where(and(
 						lastShip ? gt(timeEntries.createdAt, lastShip.createdAt) : undefined,
 						eq(timeEntries.projectId, id)))
-					.orderBy(desc(timeEntries.createdAt))
-					.limit(1)
-				if (!timeSinceLastShip || timeSinceLastShip.duration > 0) {
+				if (!timeSinceLastShip || !(timeSinceLastShip?.duration > 0)) {
 					throw new HTTPException(400, { message: "You need to have time logged to ship" })
 				}
 
