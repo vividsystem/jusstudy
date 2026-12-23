@@ -90,7 +90,7 @@ export async function createHardwareDevlog(projectId: string, userId: string, ho
 
 		const lastAnchor = lastEntry?.timeAnchor ?? 0
 
-		const duration = hoursJournaled * 3600
+		const duration = Math.round(hoursJournaled * 3600)
 
 		const [entry] = await tx.insert(timeEntries).values({
 			projectId: projectId,
