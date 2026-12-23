@@ -27,12 +27,12 @@ const envSchema = z.object({
 	OTEL_SERVICE_NAME: z.string().nonempty().optional().default("jusstudy-server"),
 	OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
 	OTEL_RESOURCE_ATTRIBUTES: z.string().nonempty().optional().default(process.env.NODE_ENV === "development" ? "deployment.environment.name=development" : "deployment.environment.name=production").transform((attrs) => Object.fromEntries(attrs.split(",").map(att => att.split("="))) as Record<string, string>),
-	RATE_LIMIT_SHORT_WINDOW_DURATION: z.number().positive().default(60),
-	RATE_LIMIT_LONG_WINDOW_DURATION: z.number().positive().default(3600),
-	RATE_LIMIT_USER_SHORT_WINDOW_HITS: z.number().positive().default(60),
-	RATE_LIMIT_USER_LONG_WINDOW_HITS: z.number().positive().default(940),
-	RATE_LIMIT_IP_SHORT_WINDOW_HITS: z.number().positive().default(10),
-	RATE_LIMIT_IP_LONG_WINDOW_HITS: z.number().positive().default(60),
+	RATE_LIMIT_SHORT_WINDOW_DURATION: z.coerce.number().positive().default(60),
+	RATE_LIMIT_LONG_WINDOW_DURATION: z.coerce.number().positive().default(3600),
+	RATE_LIMIT_USER_SHORT_WINDOW_HITS: z.coerce.number().positive().default(60),
+	RATE_LIMIT_USER_LONG_WINDOW_HITS: z.coerce.number().positive().default(940),
+	RATE_LIMIT_IP_SHORT_WINDOW_HITS: z.coerce.number().positive().default(10),
+	RATE_LIMIT_IP_LONG_WINDOW_HITS: z.coerce.number().positive().default(60),
 	REDIS_URL: z.url()
 
 });
