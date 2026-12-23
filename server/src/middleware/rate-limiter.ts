@@ -36,11 +36,14 @@ async function ipRateLimited(ip: string) {
 	return long[1] === 0
 }
 
+const whitelist = new Set(["/api/integrations/robert"])
+
 export const rateLimiter = (): MiddlewareHandler<Env> => {
 	return async (c, next) => {
 		const user = c.get("user")
+		if (whitelist.has(c.req.path)) return next()
 		if (!user) {
-			const ip = c.req.header("CF-Connecting-IP") || c.req.header("X-Real-IP") || getConnInfo(c).remote.address
+			const ip = c.req.header("CF-Connecting-IP") || getConnInfo(c).remote.address
 
 			if (!ip) {
 				return c.json({ message: "Something went wrong" }, 500)
