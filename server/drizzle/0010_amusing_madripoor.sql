@@ -1,0 +1,1 @@
+ALTER TABLE "devlog_attachments" ALTER COLUMN "cdnURL" SET NOT NULL;

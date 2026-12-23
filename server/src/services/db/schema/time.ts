@@ -37,7 +37,7 @@ export const timeHackatimeLinks = pgTable("time_hackatime_links", {
 }, (t) => [
 	foreignKey({
 		columns: [t.projectId, t.userId],
-		foreignColumns: [projects.id, users.id]
+		foreignColumns: [projects.id, projects.creatorId]
 	}).onUpdate("cascade"), // keeps projects owner and hackatime links user syncec
 	unique("hackatime_project_name_user_id_uq").on(t.hackatimeProjectName, t.userId)
 ])

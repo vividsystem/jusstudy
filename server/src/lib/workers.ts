@@ -3,7 +3,7 @@ import { externalFraudReviews, projectShips } from "@server/services/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { requestFraudReview } from "@server/services/fraud";
 import { logger } from "@server/logger";
-import { getCurrentShipTime } from "@server/services/db/helpers/time";
+import { getShipTime } from "@server/services/db/helpers/time";
 
 async function retryFailedFraudRequest() {
 	try {
@@ -17,7 +17,7 @@ async function retryFailedFraudRequest() {
 			))
 
 		for (const r of failedRequests) {
-			const timeRes = await getCurrentShipTime(r.projectId, db)
+			const timeRes = await getShipTime(r.shipId, db)
 			if (!timeRes.ok) {
 				logger.error({ err: timeRes.error, r }, "Failed to get current ship time for retried fraud request")
 			} else {
