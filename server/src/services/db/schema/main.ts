@@ -42,8 +42,9 @@ export const devlogs = pgTable("project_devlogs", {
 })
 
 export const devlogAttachments = pgTable("devlog_attachments", {
+	id: uuid().defaultRandom().primaryKey(),
 	createdAt: timestamp().defaultNow().notNull(),
-	cdnURL: text().primaryKey(), //no auto-gen
+	cdnURL: text().notNull(),
 	devlogId: uuid().references(() => devlogs.id, { onDelete: "cascade" }).notNull()
 })
 export const devlogAttachmentsRelations = relations(devlogAttachments, ({ one }) => ({

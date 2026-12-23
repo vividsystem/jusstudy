@@ -15,5 +15,8 @@ ALTER TABLE "projects" ADD CONSTRAINT "projects_id_creatorId_unique" UNIQUE ("id
 --> statement-breakpoint
 
 ALTER TABLE "time_hackatime_links" ADD CONSTRAINT "time_hackatime_links_projectId_userId_projects_id_creatorId_fk"
+
   FOREIGN KEY ("projectId", "userId") REFERENCES "public"."projects"("id", "creatorId")
   ON DELETE no action ON UPDATE cascade;--> statement-breakpoint
+ALTER TABLE "time_hackatime_links" ADD CONSTRAINT "hackatime_project_name_user_id_uq"
+  UNIQUE("hackatimeProjectName","userId");--> statement-breakpoint
