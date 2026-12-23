@@ -1,5 +1,5 @@
 import { relations, sql } from "drizzle-orm";
-import { text, timestamp, boolean, index, pgTable, integer, pgEnum, customType, uuid } from "drizzle-orm/pg-core";
+import { text, timestamp, boolean, index, pgTable, pgEnum, customType, uuid, real } from "drizzle-orm/pg-core";
 import { addresses, projectReviews } from "./main";
 import { userStats } from "./voting";
 import { shopOrders, shopRegions } from "./shop";
@@ -30,7 +30,7 @@ export const users = pgTable("users", {
 	slackId: text("slack_id").notNull(),
 	type: userType().default("participant").notNull(),
 	banned: boolean().default(false).notNull(),
-	coins: integer().notNull().default(0),
+	coins: real().notNull().default(0),
 	regionId: uuid().references(() => shopRegions.id),
 	searchVector: tsvector("search_vector")
 		.generatedAlwaysAs(
