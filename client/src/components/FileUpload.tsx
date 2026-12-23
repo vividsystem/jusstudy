@@ -27,40 +27,38 @@ function validateFile(file: File): string | undefined {
 	if (file.size > MAX_FILE_SIZE) return `Exceeds ${formatBytes(MAX_FILE_SIZE)} limit`;
 }
 export function ImageUpload(props: ImageUploadProps) {
-
 	const [files, setFiles] = useState<PreviewFile[]>([]);
 	const [isDragging, setIsDragging] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
+	const [current, setCurrent] = useState(0);
 
-	const addFiles = useCallback((incoming: File[]) => {
-		const next: PreviewFile[] = incoming.map((file) => ({
+	const next = () => setCurrent((prev) => (prev + 1 + files.length) % files.length)
+	const prev = () => setCurrent((prev) => (prev - 1 + files.length) % files.length)
+
+	const updateFiles = (list: PreviewFile[]) => {
+		setFiles(list);
+		props.onUpdate(list.filter((f) => !f.error).map((f) => f.file));
+	};
+
+	const addFiles = (incoming: File[]) => {
+		const added = incoming.map((file) => ({
 			file,
 			previewUrl: URL.createObjectURL(file),
 			error: validateFile(file),
 		}));
+		updateFiles([...files, ...added]);
+	};
 
+	const removeCurrent = () => {
+		const target = files[current];
+		if (!target) return;
+		URL.revokeObjectURL(target.previewUrl);
+		const remaining = files.filter((_, i) => i !== current);
+		updateFiles(remaining);
+		setCurrent(Math.min(current, Math.max(remaining.length - 1, 0)));
+	};
 
-		setFiles((prev) => {
-			const combined = [...prev, ...next];
-			return combined;
-		});
-	}, []);
-
-	const removeFile = useCallback((index: number) => {
-		setFiles((prev) => {
-			const copy = [...prev];
-			if (!copy[index]) {
-				return copy
-			}
-			URL.revokeObjectURL(copy[index].previewUrl);
-			copy.splice(index, 1);
-
-
-			return copy;
-		});
-	}, []);
-
-	const handleDrop = useCallback(
+	const handleDrop =
 		(e: React.DragEvent) => {
 			e.preventDefault();
 			setIsDragging(false);
@@ -68,38 +66,27 @@ export function ImageUpload(props: ImageUploadProps) {
 				f.type.startsWith("image/")
 			);
 			addFiles(dropped);
-		},
-		[addFiles]
-	);
+		}
 
-	const handleInputChange = useCallback(
+	const handleInputChange =
 		(e: React.ChangeEvent<HTMLInputElement>) => {
 			if (e.target.files) {
 				addFiles(Array.from(e.target.files));
-				props.onUpdate(Array.from(e.target.files));
 				e.target.value = "";
 			}
-		},
-		[addFiles, props]
-	);
+		}
 
-	const [current, setCurrent] = useState(0);
-	const next = () => setCurrent((prev) => (prev + 1 + files.length) % files.length)
-	const prev = () => setCurrent((prev) => (prev - 1 + files.length) % files.length)
 
 
 	return (
 		<div className="flex flex-col gap-4 w-1/2">
 			{/* Drop zone */}
-
-
-
 			{files && files[current] && (
 				<div key={current} className="relative group rounded-lg overflow-hidden border border-gray-200 w-full">
 					<img
 						src={files[current].previewUrl}
 						alt={files[current].file.name}
-						className={["w-full aspect-auto object-fill", files[current].error ? "opacity - 40" : ""].join(" ")}
+						className={["w-full aspect-auto object-fill", files[current].error ? "opacity-40" : ""].join(" ")}
 					/>
 
 					<button onClick={next}
@@ -114,18 +101,7 @@ export function ImageUpload(props: ImageUploadProps) {
 						<ArrowLeft />
 					</button>
 					<button
-						onClick={() => {
-							removeFile(current)
-							const copy = [...files];
-							if (!copy[current]) {
-								return copy
-							}
-							copy.splice(current, 1);
-							next()
-
-							props.onUpdate(copy.map((f) => f.file))
-
-						}}
+						onClick={() => removeCurrent()}
 						className="absolute top-1.5 right-1.5 flex items-center justify-center p-2 rounded-xl bg-black/60 text-egg-yellow opacity-0 group-hover:opacity-100 transition-opacity"
 					>
 						<Trash />
@@ -177,16 +153,12 @@ export function BannerUpload(props: BannerUploadProps) {
 	const [isDragging, setIsDragging] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
+
 	const setFile = useCallback((incoming: File) => {
-		const previewFile: PreviewFile = {
-			file: incoming,
-			previewUrl: URL.createObjectURL(incoming),
-			error: validateFile(incoming),
-		}
-
-
-		setPreviewFile(previewFile);
-	}, []);
+		if (validateFile(incoming)) return;
+		setPreviewFile({ file: incoming, previewUrl: URL.createObjectURL(incoming) });
+		props.onUpdate(incoming);
+	}, [props.onUpdate]);
 
 	const handleDrop = useCallback(
 		(e: React.DragEvent) => {
@@ -249,16 +221,12 @@ export function ItemImageUpload(props: BannerUploadProps) {
 	const [isDragging, setIsDragging] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 
+
 	const setFile = useCallback((incoming: File) => {
-		const previewFile: PreviewFile = {
-			file: incoming,
-			previewUrl: URL.createObjectURL(incoming),
-			error: validateFile(incoming),
-		}
-
-
-		setPreviewFile(previewFile);
-	}, []);
+		if (validateFile(incoming)) return;
+		setPreviewFile({ file: incoming, previewUrl: URL.createObjectURL(incoming) });
+		props.onUpdate(incoming);
+	}, [props.onUpdate]);
 
 	const handleDrop = useCallback(
 		(e: React.DragEvent) => {
