@@ -195,15 +195,19 @@ const robertIntegrationRoute = new Hono<Env>()
 						await tx
 							.insert(projectLocks)
 							.values({ shipId: externalRecord.shipId, projectId: ship.projectId })
+							.onConflictDoNothing()
 
 						await tx
 							.update(users)
-							.set({ banned: true, yswsEligible: false })
+							.set({ banned: true, yswsEligible: false, type: "participant" })
 							.where(eq(users.id, creator.id))
 
 						await tx
 							.delete(shopOrders)
-							.where(eq(shopOrders.userId, creator.id))
+							.where(and(
+								eq(shopOrders.userId, creator.id),
+								isNull(shopOrders.fulfilledAt)
+							))
 					}
 
 
