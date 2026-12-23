@@ -60,14 +60,17 @@ export const voteRoute = new Hono<Env>()
 					sigma: projectStats.sigma
 				})
 				.from(projectStats)
-				.leftJoin(projectLocks, eq(projectLocks.projectId, projectStats.projectId))
+				.leftJoin(projectLocks, and(
+					eq(projectLocks.projectId, projectStats.projectId),
+					isNull(projectLocks.unlockedAt)
+				))
 				.innerJoin(projectShips, and(
 					eq(projectShips.projectId, projectStats.projectId),
 					eq(projectShips.state, "voting"),
 				))
 				.where(and(
 					notInArray(projectStats.projectId, ownProjects.map(p => p.projectId)),
-					isNull(projectLocks.projectId)
+					isNull(projectLocks.projectId),
 				))
 				.orderBy(desc(projectStats.sigma))
 				.limit(CANDIDATE_POOL_SIZE);
