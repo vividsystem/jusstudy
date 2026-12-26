@@ -24,7 +24,7 @@ const rewardItems = [
 
 const rotations = [3, -4, 2, -5, 4, -2, 5, -3, 2, -4]
 
-const LandingContent = () => (
+const LandingContent = ({ onStart }: { onStart: (ev: React.MouseEvent) => void }) => (
 	<>
 		<div className="flex lg:h-32 overflow-clip">
 			<img src="/logo_landing.svg" alt="jus'study logo" />
@@ -42,12 +42,10 @@ const LandingContent = () => (
 
 		<div className="flex flex-col sm:flex-row flex-wrap gap-4 lg:gap-8 2xl:gap-10 text-base sm:text-lg lg:text-3xl 2xl:text-4xl justify-start items-center">
 			<Button
-				href="https://forms.fillout.com/t/aX86bHVxqkus"
-				target="_blank"
-				rel="noreferrer"
+				onClick={onStart}
 				className="w-full sm:w-auto text-center bg-dark-red text-egg-yellow border-4 border-egg-yellow"
 			>
-				RSVP / Join YSWS
+				Start
 			</Button>
 			<Button
 				href="/guides"
@@ -197,7 +195,7 @@ export default function Component() {
 
 				<div className="left-0 w-full pointer-events-none">
 					<div className="pointer-events-auto flex flex-col w-5/6 mx-auto mt-24 sm:mt-48 lg:mt-30 2xl:mt-72 gap-4 2xl:gap-10">
-						<LandingContent />
+						<LandingContent onStart={login} />
 					</div>
 				</div>
 			</div>
