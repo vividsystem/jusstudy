@@ -5,6 +5,7 @@ import type { ProjectCategories, ProjectShipStatus } from "@server/services/db/s
 import { Search, X } from "lucide-react";
 import type { InferResponseType } from "hono";
 import { PreviewReviewCard, CardSkeleton } from "@client/components/reviews/ReviewCard";
+import Button from "@client/components/Button";
 import PageHeader from "@client/components/PageHeaders";
 
 type PendingReviewResponse = InferResponseType<
@@ -66,32 +67,48 @@ function FilterPill({
 
 export default function ReviewPortal() {
 
-	const { data: queryData, isPending } = useQuery({
+	const { data: queryData, isPending, isError, isFetching, refetch } = useQuery({
 		queryKey: ["pendingReviews"],
+		meta: { silent: true },
 		queryFn: async () => {
 			const res = await client.api.reviews.pending.$get()
 			if (!res.ok) {
-				const data = await res.json();
-				throw new Error(data.message)
+				throw new Error(`Pending reviews request failed (HTTP ${res.status})`);
 			}
 			const data = await res.json();
 			return data.pendingProjects;
 		},
 	});
 
-	const pendingProjects = queryData ?? [];
-
-	return <ReviewPortalContent pendingProjects={pendingProjects} isLoading={isPending} />;
+	return (
+		<ReviewPortalContent
+			pendingProjects={queryData}
+			isLoading={isPending}
+			isError={isError}
+			isFetching={isFetching}
+			onRetry={() => { void refetch(); }}
+		/>
+	);
 }
+
+const NO_PROJECTS: PendingProjectEntry[] = [];
 
 // ── Inner content (keeps hooks above auth guard clean) ─────────────────────
 function ReviewPortalContent({
-	pendingProjects,
+	pendingProjects: loadedProjects,
 	isLoading,
+	isError,
+	isFetching,
+	onRetry,
 }: {
-	pendingProjects: PendingProjectEntry[];
+	pendingProjects?: PendingProjectEntry[];
 	isLoading: boolean;
+	isError: boolean;
+	isFetching: boolean;
+	onRetry: () => void;
 }) {
+	const pendingProjects = loadedProjects ?? NO_PROJECTS;
+	const queueUnavailable = isError && !loadedProjects;
 	const [search, setSearch] = useState("");
 	const [activeCategory, setActiveCategory] = useState<CategoryFilter>("All");
 	const [activeState, setActiveState] = useState<StateFilter>("All");
@@ -155,20 +172,35 @@ function ReviewPortalContent({
 						<PageHeader>Review Portal</PageHeader>
 					</div>
 
-					<div className="flex items-center gap-2 p-4 rounded-2xl bg-dark-red border text-xl text-light-brown">
-						{isLoading ? (
-							<span className="w-20 h-4 bg-egg-yellow rounded animate-pulse" />
-						) : (
-							<>
-								<span className="font-mono-custom text-egg-yellow font-medium">{pendingProjects.length}</span>
-								<span>pending review</span>
-							</>
-						)}
-					</div>
+					{!queueUnavailable && (
+						<div className="flex items-center gap-2 p-4 rounded-2xl bg-dark-red border text-xl text-light-brown">
+							{isLoading ? (
+								<span className="w-20 h-4 bg-egg-yellow rounded animate-pulse" />
+							) : (
+								<>
+									<span className="font-mono-custom text-egg-yellow font-medium">{pendingProjects.length}</span>
+									<span>pending review</span>
+								</>
+							)}
+						</div>
+					)}
 				</div>
 			</header>
 
-			<main className="max-w-6xl mx-auto px-6 py-10 space-y-8">
+			{isError && (
+				<div className="max-w-6xl mx-auto px-6 pt-10 flex items-center gap-4">
+					<p role="alert">Couldn’t load pending reviews.</p>
+					<Button
+						className="bg-dark-red text-egg-yellow disabled:opacity-50"
+						disabled={isFetching}
+						onClick={onRetry}
+					>
+						{isFetching ? "Retrying…" : "Retry"}
+					</Button>
+				</div>
+			)}
+
+			<main hidden={queueUnavailable} className="max-w-6xl mx-auto px-6 py-10 space-y-8">
 				{/* Controls */}
 				<div className="space-y-4">
 					{/* Search */}
