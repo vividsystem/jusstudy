@@ -1,6 +1,6 @@
 import db from "@server/services/db";
 import { projectLocks, projects, projectShips, projectStats, timeEntries, timeShipSnapshots } from "@server/services/db/schema";
-import { and, desc, eq, getTableColumns, gt, isNull, sum } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, isNull, ne, sum } from "drizzle-orm";
 import { Hono } from "hono";
 import { shipReviewsRoute } from "./reviews";
 import type { Env } from "..";
@@ -124,15 +124,29 @@ export const projectShipRoute = new Hono<Env>()
 				}
 
 
-				const [lastShip] = await tx
+				const [ongoingShip] = await tx
 					.select()
 					.from(projectShips)
-					.where(eq(projectShips.projectId, project.id))
+					.where(and(
+						eq(projectShips.projectId, project.id),
+						ne(projectShips.state, "failed"),
+						ne(projectShips.state, "finished"),
+					))
 					.orderBy(desc(projectShips.createdAt))
 					.limit(1)
-				if (lastShip && (lastShip.state != "finished" && lastShip.state != "failed")) {
+				if (ongoingShip) {
 					throw new HTTPException(400, { message: "This project has other unfinished ships" })
 				}
+
+				const [lastSuccessfulShip] = await tx
+					.select()
+					.from(projectShips)
+					.where(and(
+						eq(projectShips.projectId, project.id),
+						eq(projectShips.state, "finished")
+					))
+					.orderBy(desc(projectShips.createdAt))
+					.limit(1)
 
 				const [lastEntry] = await tx
 					.select({ id: timeEntries.id })
@@ -149,7 +163,7 @@ export const projectShipRoute = new Hono<Env>()
 					.select({ duration: sum(timeEntries.duration).mapWith(Number) })
 					.from(timeEntries)
 					.where(and(
-						lastShip ? gt(timeEntries.createdAt, lastShip.createdAt) : undefined,
+						lastSuccessfulShip ? gt(timeEntries.createdAt, lastSuccessfulShip.createdAt) : undefined,
 						eq(timeEntries.projectId, id)))
 				if (!timeSinceLastShip || !(timeSinceLastShip?.duration > 0)) {
 					throw new HTTPException(400, { message: "You need to have time logged to ship" })
