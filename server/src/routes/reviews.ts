@@ -26,12 +26,12 @@ export const reviewsRoute = new Hono<Env>()
 			}
 		}),
 		loggedInAsType(["admin", "reviewer", "fraud"]),
-		zValidator("query",
-			z.preprocess(v =>
-				v === undefined || Array.isArray(v) ? v : [v],
-				z.object({ category: z.array(z.enum(projectCategoryValues)).optional() }).optional()
-			)
-		),
+		zValidator("query", z.object({
+			category: z.union([
+				z.enum(projectCategoryValues),
+				z.array(z.enum(projectCategoryValues))
+			]).transform(value => typeof value === "string" ? [value] : value).optional()
+		}).optional()),
 		async (c) => {
 			const logger = c.get("logger")
 
