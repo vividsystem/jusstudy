@@ -30,7 +30,9 @@ export function clientLoader() {
 const shipStepLabel: Record<ProjectShipStatus, string> = {
 	"pre-initial": "Waiting for review",
 	"voting": "In voting",
-	"pre-fraud": "Final checks",
+	"pre-fraud": "Fraud review",
+	"pre-t2": "Admin review",
+	"changes-requested": "Changes requested",
 	"pre-payout": "Payout pending",
 	"finished": "Paid out",
 	"failed": "Needs changes - you can reship",

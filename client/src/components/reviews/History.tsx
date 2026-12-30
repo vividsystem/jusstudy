@@ -42,7 +42,7 @@ function TimelineEntry({
 				<span>{timeAgo(review.createdAt)}</span>
 			</div>
 			<div>
-				<h3 className="font-bold">Comment</h3>
+				<h3 className="font-bold">{review.decision === "request-changes" ? "Changes requested" : review.passed ? "T1 approved" : "Rejected"}</h3>
 				<p className="border-2 border-dark-red p-1 rounded-md">
 					{review.comment}
 				</p>
@@ -76,8 +76,7 @@ export default function ReviewHistory({ reviews }: { reviews: Review[] }) {
 				reviews.length === 0 ? (
 					<div className="flex flex-col items-center justify-center py-10 text-center">
 						<p className="text-zinc-600 text-xs">No previous reviews</p>
-						<p className="text-zinc-700 text-[11px] mt-1">Be the first to review</p>
-					</div>
+						</div>
 				) : (
 					<div className="gap-2 flex flex-col">
 						{reviews.map((r) => (

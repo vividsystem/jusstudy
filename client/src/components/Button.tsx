@@ -28,7 +28,7 @@ export default function Button(props: ButtonProps) {
 	}
 
 	return (
-		<button onClick={props.onClick} className={`${baseStyles} ${props.className}`} disabled={props.disabled}>
+		<button type={props.type === "button" || props.type === "submit" || props.type === "reset" ? props.type : undefined} onClick={props.onClick} className={`${baseStyles} ${props.className}`} disabled={props.disabled}>
 			{props.children}
 		</button>
 	);

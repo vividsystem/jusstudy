@@ -85,6 +85,20 @@
       "when": 1798023236192,
       "tag": "0011_lean_hardball",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798613101838,
+      "tag": "0012_striped_bedlam",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798614639346,
+      "tag": "0013_regular_crusher_hogan",
+      "breakpoints": true
     }
   ]
 }

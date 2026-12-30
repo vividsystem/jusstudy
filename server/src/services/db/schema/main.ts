@@ -1,9 +1,9 @@
-import { boolean, integer, pgEnum, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, foreignKey, integer, pgEnum, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { users } from "./auth";
 import { isNull, relations, sql } from "drizzle-orm";
 import { shopOrders } from "./shop";
 import { timeEntries, timeHackatimeLinks } from "./time";
-import { devlogTypeValues, projectCategoryValues, shipStatusValues } from "@shared/vars";
+import { devlogTypeValues, projectCategoryValues, reviewDecisionValues, shipStatusValues } from "@shared/vars";
 
 export const categoryEnum = pgEnum("category", projectCategoryValues)
 
@@ -98,9 +98,12 @@ export const projectLocks = pgTable("project_locks", {
 		.where(isNull(table.unlockedAt))
 ])
 
+export const reviewDecision = pgEnum("review_decision", reviewDecisionValues)
+
 export const projectReviews = pgTable("project_reviews", {
 	createdAt: timestamp().defaultNow().notNull(),
 	passed: boolean().default(false).notNull(),
+	decision: reviewDecision(),
 	shipId: uuid().references(() => projectShips.id, { onDelete: "cascade" }).primaryKey(),
 	comment: text().notNull(),
 	note: text(),
@@ -138,11 +141,22 @@ export const projectShips = pgTable("project_ships", {
 	createdAt: timestamp().defaultNow().notNull(),
 	state: shipStatus().notNull().default("pre-initial").notNull(),
 	payout: integer(),
+	previousAttemptId: uuid(),
+	reviewRevision: integer().default(1).notNull(),
+	requiresT2: boolean().default(true).notNull(),
 	projectId: uuid().references(() => projects.id, { onDelete: "cascade" }).notNull()
 }, (t) => [
+	unique("project_ships_id_project_id_unique").on(t.id, t.projectId),
+	unique("project_ships_previous_attempt_unique").on(t.previousAttemptId),
+	foreignKey({
+		columns: [t.previousAttemptId, t.projectId],
+		foreignColumns: [t.id, t.projectId],
+	}).onDelete("cascade"),
+	check("project_ships_no_self_reference", sql`${t.previousAttemptId} <> ${t.id}`),
+	// The enum places active states before finished and returned attempts after it.
 	uniqueIndex("one_active_ship_per_project")
 		.on(t.projectId)
-		.where(sql`${t.state} NOT IN ('finished', 'failed')`)
+		.where(sql`${t.state} < 'finished' AND ${t.state} <> 'failed'`)
 ])
 
 export const projectShipRelations = relations(projectShips, ({ one, many }) => ({

@@ -6,7 +6,9 @@ export const projectShipSchema = z.object({
 	createdAt: z.date(),
 	state: z.enum(shipStatusValues),
 	payout: z.number().nullable(),
-	projectId: z.uuid()
+	projectId: z.uuid(),
+	previousAttemptId: z.uuid().nullable().optional(),
+	reviewRevision: z.number().int().positive().optional()
 })
 
 

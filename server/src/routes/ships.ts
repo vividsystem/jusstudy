@@ -131,12 +131,19 @@ export const projectShipRoute = new Hono<Env>()
 						eq(projectShips.projectId, project.id),
 						ne(projectShips.state, "failed"),
 						ne(projectShips.state, "finished"),
+						ne(projectShips.state, "changes-requested"),
 					))
 					.orderBy(desc(projectShips.createdAt))
 					.limit(1)
 				if (ongoingShip) {
 					throw new HTTPException(400, { message: "This project has other unfinished ships" })
 				}
+
+				const [previousAttempt] = await tx.select({ id: projectShips.id, state: projectShips.state })
+					.from(projectShips)
+					.where(eq(projectShips.projectId, id))
+					.orderBy(desc(projectShips.createdAt))
+					.limit(1)
 
 				const [lastSuccessfulShip] = await tx
 					.select()
@@ -175,7 +182,9 @@ export const projectShipRoute = new Hono<Env>()
 					.insert(projectShips)
 					.values({
 						projectId: id,
-						state: "pre-initial"
+						state: "pre-initial",
+						createdAt: new Date(),
+						previousAttemptId: previousAttempt?.state === "changes-requested" ? previousAttempt.id : null,
 					}).returning()
 				if (!ship) {
 					logger.error({ projectId: id }, "Couldnt create ship")
