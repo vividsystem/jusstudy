@@ -12,7 +12,7 @@ import { bumpStatus } from "@server/lib/ships";
 import { rankingsRoute } from "./rankings";
 import { FraudReviewResponseError, requestFraudReview } from "@server/services/fraud";
 import type { Env } from "..";
-import { getCurrentShipTime } from "@server/services/db/helpers/time";
+import { getCurrentShipTime, getShipTime } from "@server/services/db/helpers/time";
 import { baseResponse, internalServerError, successResponse, singleMessageSchema, unauthorizedError, notFoundError, messageResponse, missingPermissionsError } from "@server/lib/responses";
 import z from "zod";
 import { notifyVotingFinished } from "@server/services/slack/notify";
@@ -233,7 +233,7 @@ export const voteRoute = new Hono<Env>()
 							continue;
 						}
 
-						const timeRes = await getCurrentShipTime(r.projectId, tx, { logger })
+						const timeRes = await getShipTime(ship.id, tx, { logger })
 						if (!timeRes.ok) {
 							logger.error({ projectId: r.projectId, shipId: ship.id, timeResError: timeRes.error }, "Could not get current ship time")
 							throw new HTTPException(500, { message: "Something went wrong" })
@@ -242,10 +242,7 @@ export const voteRoute = new Hono<Env>()
 						const payout = calculatePayout(updatedOrdinal, 0, timeRes.data.timeSpent)
 						await tx
 							.update(projectShips)
-							.set({
-								state: bumpStatus("voting"),
-								payout
-							})
+							.set({ state: bumpStatus("voting") })
 							.where(eq(projectShips.id, ship.id))
 						done.push({ shipId: ship.id, projectId: r.projectId, payout, ordinal: updatedOrdinal, shipCreatedAt: ship.createdAt, startWindowDate: timeRes.data.startDate })
 					}

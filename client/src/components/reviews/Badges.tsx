@@ -10,8 +10,10 @@ const CATEGORY_META: Record<ProjectCategories, { label: string, className: strin
 };
 
 const STATE_META: Record<ProjectShipStatus, { label: string; className: string }> = {
-	"voting": { label: "Voting", className: "border-emerald-400 text-emerald-400 bg-emerald-400" },
+	"voting": { label: "Voting", className: "border-emerald-700 text-emerald-900 bg-emerald-200" },
 	"pre-initial": { label: "Initial", className: "border-zinc-700 text-zinc-700 bg-zinc-400" },
+	"pre-t2": { label: "Admin T2", className: "border-amber-700 text-amber-900 bg-amber-200" },
+	"changes-requested": { label: "Changes requested", className: "border-amber-700 text-amber-900 bg-amber-200" },
 	"pre-fraud": { label: "Fraud", className: "border-amber-700 text-amber-700 bg-amber-400" },
 	"failed": { label: "Failed", className: "border-red-700 text-red-700 bg-red-400" },
 	"finished": { label: "Finished", className: "border-blue-700 text-blue-700 bg-blue-400" },

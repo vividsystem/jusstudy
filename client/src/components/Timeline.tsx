@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query"
 import type { InferResponseType } from "hono"
 import { DevlogCard } from "./devlogs/Card"
 import { BookOpen, Clock, Ship } from "lucide-react"
+import { ShipStateBadge } from "./reviews/Badges"
 import { formatDate, secondsToFormatTime } from "@client/lib/time"
 
 interface TimelineProps {
+	showOwnerReview?: boolean
 	devlogs: Devlogs
 	ships?: Ships
 	project?: {
@@ -54,7 +56,7 @@ export function Timeline(props: TimelineProps) {
 					case "devlog":
 						return <DevlogCard devlog={item.data} project={props.project} user={props.user} key={item.data.id} />
 					case "ship":
-						return <ShipCard ship={item.data} key={item.data.id} />
+						return <ShipCard ship={item.data} showOwnerReview={props.showOwnerReview} key={item.data.id} />
 					case "rating":
 						return <RatingCard rating={item.data} key={item.data.projectId} />
 				}
@@ -63,25 +65,29 @@ export function Timeline(props: TimelineProps) {
 	)
 }
 
-export function ShipCard({ ship }: { ship: Ships[number] }) {
+export function ShipCard({ ship, showOwnerReview = false }: { ship: Ships[number]; showOwnerReview?: boolean }) {
+	const { data: review, isError } = useQuery({
+		queryKey: ["ownerShipReview", ship.id],
+		enabled: showOwnerReview,
+		queryFn: async () => {
+			const response = await client.api.ships[":id"].reviews.$get({ param: { id: ship.id } });
+			if (!response.ok) throw new Error("Couldn’t load review feedback.");
+			return response.json();
+		},
+	});
 	return (
-		<div className="flex flex-col w-1/2 border-dark-brown bg-light-brown rounded-2xl border-4 p-4 text-beige">
+		<div className="flex flex-col w-full max-w-3xl border-dark-brown bg-light-brown rounded-2xl border-4 p-4 text-beige">
 			<div className="flex flex-row items-center gap-2">
 				<Ship className="size-8" />
 				<p>Ship</p>
-				<span className={`border-3 rounded-xl p-1
-					${ship.state == "failed" ? "bg-red-400 border-red-500 text-blue-400" : ""}
-					${ship.state == "finished" ? "bg-green-400 border-green-500" : ""}
-					${ship.state == "voting" || ship.state == "pre-payout" ? "bg-blue-400 border-blue-500 text-red-400" : ""}
-					${ship.state == "pre-initial" || ship.state == "pre-fraud" ? "bg-yellow-400 border-yellow-500" : ""}
-					`}>{ship.state}</span>
+				<ShipStateBadge status={ship.state} />
 			</div>
 			<div className="flex flex-row gap-8">
 				<div className="flex flex-row gap-2 items-center">
 					<Clock className="size-6" />
 					<p>{secondsToFormatTime(ship.timeShipped)}</p>
 				</div>
-				{ship.payout && (
+				{ship.payout !== null && ["pre-payout", "finished"].includes(ship.state) && (
 					<div className="flex flex-row gap-2 items-center">
 						<BookOpen className="size-6" />
 						<p>{ship.payout}</p>
@@ -89,6 +95,14 @@ export function ShipCard({ ship }: { ship: Ships[number] }) {
 				)}
 			</div>
 			<p className="text-xl">on {formatDate(ship.createdAt)}</p>
+			{isError && <p className="text-base">Review feedback is unavailable.</p>}
+			{review?.reviews.map(entry => <p key={entry.shipId} className="mt-2 whitespace-pre-wrap break-words text-base">{entry.comment}</p>)}
+			{review && review.fixes.length > 0 && <div className="mt-2 text-base">
+				<h3 className="font-bold">Requested fixes</h3>
+				<ul className="list-disc pl-5">{review.fixes.map(fix => <li key={fix.id} className="break-words">
+					{fix.description} <span>({fix.verifications.length ? "Verified" : "Awaiting verification"})</span>
+				</li>)}</ul>
+			</div>}
 		</div>
 
 	)
