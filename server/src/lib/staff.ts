@@ -3,6 +3,7 @@ import { z } from "zod"
 import db from "@server/services/db"
 import { staffGrants } from "@server/services/db/schema"
 import type { StaffPermission } from "@shared/staff"
+import { isStagingStaffFixture } from "./staging"
 
 type StaffIdentity = { id: string; banned: boolean; slackId: string; email: string; emailVerified: boolean }
 type NdaStatus = "signed" | "not_signed" | "unavailable"
@@ -18,6 +19,8 @@ export async function getStaffGrants(userId: string): Promise<StaffPermission[]>
 }
 
 export async function checkNda(user: StaffIdentity): Promise<NdaStatus> {
+	// Synthetic staging identities have no real Hack Club NDA record.
+	if (isStagingStaffFixture(user)) return "signed"
 	const identity = /^[UW][A-Z0-9]{8,20}$/i.test(user.slackId) ? user.slackId.toUpperCase()
 		: user.emailVerified ? user.email.trim().toLowerCase() : null
 	if (!identity) return "not_signed"

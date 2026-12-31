@@ -5,7 +5,7 @@ import { requireStaffLoader, useStaffAccess } from "@client/lib/staff"
 import { useUser } from "@client/lib/useUser"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { hasPermission, reviewPermissions, staffPermissions, type StaffPermission } from "@shared/staff"
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { Link } from "react-router"
 
 const labels: Record<StaffPermission, string> = {
@@ -14,6 +14,49 @@ const labels: Record<StaffPermission, string> = {
 }
 
 export const clientLoader = requireStaffLoader("review_t1", "review_t2", "review_lead", "shop_manager", "supa_admin")
+
+function CreateStagingUser({ onCreate }: { onCreate: (email: string) => void }) {
+	const [credentials, setCredentials] = useState<{ email: string; password: string }>()
+	const [pending, setPending] = useState(false)
+	const [error, setError] = useState("")
+
+	async function createUser(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault()
+		const form = event.currentTarget
+		const name = String(new FormData(form).get("name") ?? "")
+		setPending(true)
+		setError("")
+		setCredentials(undefined)
+		try {
+			const response = await client.api.admin["staging-users"].$post({ json: { name } })
+			if (response.status !== 201) throw new Error("Could not create the test user.")
+			const login = await response.json()
+			setCredentials(login)
+			onCreate(login.email)
+			form.reset()
+		} catch {
+			setError("Could not create the test user. Search People lookup before retrying.")
+		} finally {
+			setPending(false)
+		}
+	}
+
+	return <div className="my-4 rounded-lg border border-dark-red p-3">
+		<form className="flex flex-wrap items-end gap-3" onSubmit={createUser}>
+			<label className="grid gap-1">Test user name
+				<input className="rounded border border-dark-red p-2" name="name" maxLength={100} required />
+			</label>
+			<button className="rounded bg-dark-red px-3 py-2 text-egg-yellow" disabled={pending}>Create test user</button>
+		</form>
+		{error && <p role="alert">{error}</p>}
+		{credentials && <div className="mt-2 break-all" role="status">
+			<p>Save these staging credentials now. The password is shown once.</p>
+			<p>Email <code>{credentials.email}</code></p>
+			<p>Password <code>{credentials.password}</code></p>
+			<button className="underline" type="button" onClick={() => setCredentials(undefined)}>Hide credentials</button>
+		</div>}
+	</div>
+}
 
 export default function AdminPage() {
 	const user = useUser()
@@ -51,6 +94,7 @@ export default function AdminPage() {
 		</div>
 		{canManage && <section className="rounded-2xl border-2 border-dark-red bg-egg-yellow p-4 text-dark-brown">
 			<h2 className="text-3xl">{admin ? "People lookup" : "Add reviewers"}</h2>
+			{admin && import.meta.env.VITE_STAGING_LOGIN === "true" && <CreateStagingUser onCreate={setSearch} />}
 			<label className="mt-3 block" htmlFor="people-search">Name, email, Slack ID, or account ID</label>
 			<input id="people-search" type="search" value={search} onChange={event => setSearch(event.target.value)}
 				maxLength={100} className="mt-1 w-full rounded border border-dark-red p-2" />

@@ -11,6 +11,7 @@ import { checkNda, getStaffAccess, getStaffGrants } from "@server/lib/staff"
 import { changeBooks } from "@server/lib/books"
 import { hasPermission, reviewPermissions, staffPermissions } from "@shared/staff"
 import { issueFulfilmentCode } from "@server/lib/fulfilment-enrolment"
+import { createStagingUser, stagingStaffEnabled } from "@server/lib/staging"
 
 const userId = z.object({ id: z.string().min(1).max(100) })
 const lookup = z.object({ q: z.string().trim().min(1).max(100) })
@@ -24,6 +25,13 @@ function orderStats() {
 }
 
 export const adminRoute = new Hono<Env>()
+	.post("/staging-users", async (c, next) => {
+		if (!stagingStaffEnabled) return c.json({ message: "Not found." }, 404)
+		await next()
+	}, requireStaff("supa_admin"), validator("json", z.object({ name: z.string().trim().min(1).max(100) })), async c => {
+		const { name } = c.req.valid("json")
+		return c.json(await createStagingUser(name, c.get("user")!.id), 201)
+	})
 	.get("/access", async c => {
 		c.header("Cache-Control", "no-store")
 		const user = c.get("user")
