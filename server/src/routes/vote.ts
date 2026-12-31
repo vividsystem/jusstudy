@@ -18,7 +18,7 @@ import z from "zod";
 import { notifyVotingFinished } from "@server/services/slack/notify";
 import { users } from "@server/services/db/schema";
 import { HTTPException } from "hono/http-exception";
-import { loggedInAndEligible } from "@server/middleware/auth";
+import { hasStaffPermission, loggedInAndEligible } from "@server/middleware/auth";
 import { STAR_BUDGET } from "@shared/vars"
 
 const CANDIDATE_POOL_SIZE = 50;
@@ -365,7 +365,7 @@ export const projectRatingsRoute = new Hono<Env>()
 			const [proj] = await db.select().from(projects).where(eq(projects.id, id))
 			if (!proj) {
 				return c.json({ message: "Resource not found" }, 404)
-			} else if (proj.creatorId != user.id && user.type != "admin") {
+			} else if (proj.creatorId != user.id && !await hasStaffPermission(user, "supa_admin")) {
 				return c.json({ message: "Forbidden" }, 403)
 			}
 

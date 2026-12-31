@@ -7,7 +7,7 @@ import { internalServerError, missingPermissionsError, notFoundError, successRes
 import { NewRegionResponseSchema, NewRegionRequestSchema, RegionsByIdResponseSchema, RegionsResponseSchema, RegionalItemsResponseSchema, RegionalItemByIdResponseSchema } from "@shared/validation";
 import { regionalItemAvailabilities, shopItems, shopRegions } from "@server/services/db/schema";
 import { and, eq, getTableColumns } from "drizzle-orm";
-import { loggedInAsType } from "@server/middleware/auth";
+import { requireStaff } from "@server/middleware/auth";
 
 export const regionRoutes = new Hono<Env>()
 	.post("/",
@@ -20,7 +20,7 @@ export const regionRoutes = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewRegionRequestSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")

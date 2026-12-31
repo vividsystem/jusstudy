@@ -1,3 +1,4 @@
+import { requireStaffLoader } from "@client/lib/staff"
 import Button from "@client/components/Button";
 import { Input } from "@client/components/Input";
 import PageHeader from "@client/components/PageHeaders";
@@ -55,3 +56,5 @@ export default function AdminShopRegions() {
 		</main >
 	)
 }
+
+export const clientLoader = requireStaffLoader("shop_manager")

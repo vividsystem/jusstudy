@@ -11,7 +11,7 @@ import { regionRoutes } from "./regions";
 import { uniqueEntriesEqual } from "@server/lib/arrays";
 import { z } from "zod";
 import { HTTPException } from "hono/http-exception";
-import { loggedInAsType } from "@server/middleware/auth";
+import { requireStaff } from "@server/middleware/auth";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import { uploadItemIcon, validImageFormats } from "@server/services/cdn";
 import { bodyLimit } from "hono/body-limit";
@@ -30,7 +30,7 @@ export const shopRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewShopItemRequestSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -213,7 +213,7 @@ export const shopRoute = new Hono<Env>()
 				image: z.instanceof(File),
 			})
 		),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const itemId = c.req.param("id")
 
@@ -248,7 +248,7 @@ export const shopRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewOptionRequestSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const user = c.get("user")
 			const logger = c.get("logger")
@@ -319,7 +319,7 @@ export const shopRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", NewVariantRequestSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const logger = c.get("logger")
 
@@ -379,7 +379,7 @@ export const shopRoute = new Hono<Env>()
 				404: notFoundError
 			}
 		}),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const itemId = c.req.param("itemId")
 
@@ -409,7 +409,7 @@ export const shopRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", UpdateShopItemRequest),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const itemId = c.req.param("itemId")
 			const data = c.req.valid("json")
@@ -435,7 +435,7 @@ export const shopRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", AddRegionAvailabilityToItemRequestSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const itemId = c.req.param("itemId")
 			const { regionId, ...values } = c.req.valid("json")
@@ -481,7 +481,7 @@ export const shopRoute = new Hono<Env>()
 			}
 		}),
 		zValidator("json", AddRegionAvailabilityToVariantRequestSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("shop_manager"),
 		async (c) => {
 			const variantId = c.req.param("variantId")
 			const data = c.req.valid("json")

@@ -1,20 +1,20 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
 import db from "@server/services/db";
-import { addresses, devlogAttachments, devlogs, projectLocks, projects, projectShips, shopOrders, timeEntries, timeHackatimeLinks, users, userStats } from "@server/services/db/schema";
+import { addresses, devlogAttachments, devlogs, projectLocks, projects, projectShips, sessions, staffGrants, staffAudit, fulfilmentInvites, fulfilmentPasskeys, timeEntries, timeHackatimeLinks, users, userStats } from "@server/services/db/schema";
 import hackatime from "@server/services/hackatime/client";
-import { and, count, desc, eq, getTableColumns, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, getTableColumns, inArray, notInArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { NewAddressRequestSchema, HackatimeProjectResponseSchema, UserStatsResponseSchema, UserStatsByIdResponseSchema, NewAddressResponseSchema, AddressesResponseSchema, UserSearchResponseSchema, BanUserResponseSchema, UserByIdResponseSchema, UserProjectsResponseSchema, UserDevlogsResponseSchema } from "@shared/validation"
+import { NewAddressRequestSchema, HackatimeProjectResponseSchema, UserStatsResponseSchema, UserStatsByIdResponseSchema, NewAddressResponseSchema, AddressesResponseSchema, UserSearchResponseSchema, UserByIdResponseSchema, UserProjectsResponseSchema, UserDevlogsResponseSchema } from "@shared/validation"
 import z from "zod";
 import type { Env } from "..";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { getHackatimeAccessToken } from "@server/lib/auth";
 import { HTTPException } from "hono/http-exception";
 import { ENV } from "@server/lib/config";
-import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
+import { hasStaffPermission, loggedInAndEligible, requireStaff } from "@server/middleware/auth";
 
 const searchSchema = z.object({
-	q: z.string().min(1).max(100),
+	q: z.string().trim().min(1).max(100),
 	limit: z.coerce.number().int().min(1).max(50).default(20),
 	offset: z.coerce.number().int().min(0).default(0),
 });
@@ -193,95 +193,42 @@ export const usersRoutes = new Hono<Env>()
 			}
 		}),
 		zValidator("query", searchSchema),
-		loggedInAsType(["admin"]),
+		requireStaff("supa_admin"),
 		async (c) => {
 			const { q, limit, offset } = c.req.valid("query");
 
-			const tsQuery = q
-				.trim()
-				.split(/\s+/)
-				.map((word) => `${word}:*`) // this does prefixes as well
-				.join(" & ");
-
-			const results = await db
-				.select({
-					id: users.id,
-					name: users.name,
-					nickname: users.nickname,
-					slackId: users.slackId,
-					type: users.type,
-					image: users.image,
-					rank: sql<number>`ts_rank(search_vector, to_tsquery('english', ${tsQuery}))`,
-				})
-				.from(users)
-				.where(
-					sql`search_vector @@ plainto_tsquery('english', ${tsQuery})`
-				)
-				.orderBy(desc(sql`ts_rank(search_vector, to_tsquery('english', ${tsQuery}))`))
-				.limit(limit)
-				.offset(offset);
-			if (results.length === 0) {
-				return c.json({ message: "Resource not found" }, 404)
-			}
+			const term = q.trim()
+			const results = await db.select({
+				id: users.id, name: users.name, nickname: users.nickname, slackId: users.slackId,
+				type: users.type, image: users.image, rank: sql<number>`0`,
+			}).from(users).where(sql`EXISTS (
+				SELECT 1 FROM unnest(ARRAY[${users.name}, ${users.nickname}, ${users.email}, ${users.id}, ${users.slackId}]) AS field
+				WHERE strpos(lower(field), lower(${term})) > 0
+			)`).orderBy(users.nickname).limit(limit).offset(offset);
 			return c.json({ results, query: q }, 200);
 		})
-	.post(
-		"/:id/ban",
-		describeRoute({
-			responses: {
-				401: unauthorizedError,
-				403: messageResponse("Forbidden", ["Forbidden", "Your stupidity should be punished"]),
-				404: notFoundError,
-				200: successResponse(BanUserResponseSchema)
-			}
-		}),
-		loggedInAsType(["admin", "fraud"]),
-		async (c) => {
-			const user = c.get("user")
-			const { id } = c.req.param()
-			if (user.id === id) return c.json({ message: "Your stupidity should be punished" }, 403)
-
-			const [toBeBanned] = await db.select().from(users).where(eq(users.id, id))
-			if (!toBeBanned) {
-				return c.json({ message: "Resource not found" }, 404)
-			} else if (toBeBanned.type === "admin" && user.type === "fraud") return c.json({ message: "Forbidden" }, 403)
-
-			const alreadyFulfilled = await db.transaction(async (tx) => {
-				const [banned] = await tx
-					.update(users)
-					.set({ banned: true, type: "participant", coins: 0 })
-					.where(eq(users.id, id))
-					.returning({ id: users.id })
-				if (!banned) {
-					throw new HTTPException(404, { message: "Resource not found" })
-				}
-
-				const p = await tx
-					.select({ id: projects.id })
-					.from(projects)
-					.where(eq(projects.creatorId, banned.id))
-
-				await tx
-					.update(projectShips)
-					.set({ state: "failed" })
-					.where(and(
-						notInArray(projectShips.state, ["failed", "finished"]),
-						inArray(projectShips.projectId, p.map(proj => proj.id))
-					))
-
-				await tx.delete(shopOrders).where(and(
-					eq(shopOrders.userId, id),
-					isNull(shopOrders.fulfilledAt)
-				))
-
-				return await tx.select().from(shopOrders).where(and(
-					eq(shopOrders.userId, id),
-					isNotNull(shopOrders.fulfilledAt)
-				))
-
-			})
-			return c.json({ message: "User successfully banned!", alreadyFulfilledOrders: alreadyFulfilled }, 200)
+	.post("/:id/ban", requireStaff("supa_admin"), zValidator("json", z.object({ reason: z.string().trim().min(1).max(500) })), async c => {
+		const actorId = c.get("user").id
+		const id = c.req.param("id")
+		const { reason } = c.req.valid("json")
+		if (actorId === id) return c.json({ message: "You cannot ban your own account." }, 403)
+		await db.transaction(async tx => {
+			const [target] = await tx.select({ banned: users.banned }).from(users).where(eq(users.id, id)).for("update")
+			if (!target) throw new HTTPException(404, { message: "Participant not found." })
+			if (target.banned) return
+			await tx.update(users).set({ banned: true }).where(eq(users.id, id))
+			await tx.delete(staffGrants).where(eq(staffGrants.userId, id))
+			await tx.delete(sessions).where(eq(sessions.userId, id))
+			await tx.delete(fulfilmentInvites).where(eq(fulfilmentInvites.userId, id))
+			await tx.delete(fulfilmentPasskeys).where(eq(fulfilmentPasskeys.userId, id))
+			await tx.update(projectShips).set({ state: "failed" }).where(and(
+				notInArray(projectShips.state, ["failed", "finished"]),
+				inArray(projectShips.projectId, tx.select({ id: projects.id }).from(projects).where(eq(projects.creatorId, id))),
+			))
+			await tx.insert(staffAudit).values({ actorId, action: "participant_banned", targetId: id, details: { reason } })
 		})
+		return c.json({ message: "Participant banned." }, 200)
+	})
 	.get(
 		"/:id",
 		describeRoute({
@@ -311,7 +258,7 @@ export const usersRoutes = new Hono<Env>()
 	.get("/:id/locks", loggedInAndEligible, async (c) => {
 		const user = c.get("user")
 		const { id } = c.req.param()
-		if (user.id !== id && user.type != "admin") return c.json({ message: "Forbidden" }, 403)
+		if (user.id !== id && !await hasStaffPermission(user, "supa_admin")) return c.json({ message: "Forbidden" }, 403)
 
 
 		const locks = await db

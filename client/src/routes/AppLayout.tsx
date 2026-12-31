@@ -5,6 +5,8 @@ import { useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import type { Route } from "./+types/AppLayout";
 import { authMiddleware } from "@client/lib/middleware";
+import { hasPermission } from "@shared/staff"
+import { useStaffAccess } from "@client/lib/staff"
 import { userContext } from "@client/lib/context";
 
 export function Link(props: { children: ReactNode, route: string, className: string }) {
@@ -30,6 +32,7 @@ export async function clientLoader({ context }: Route.ClientLoaderArgs) {
 }
 
 export default function AppLayout({ loaderData }: Route.ComponentProps) {
+	const grants = useStaffAccess(loaderData.user.id).data?.grants ?? []
 	const [showBugDialog, setShowBugDialog] = useState(false)
 	const onReviewPage = /^\/reviews(?:\/|$)/.test(useLocation().pathname)
 	return (
@@ -45,12 +48,13 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 					<Link className="rotate-4" route="/guides"><BookOpen />Guides</Link>
 					<Link className="-rotate-5" route="/shop"><ShoppingBasket />Shop</Link>
 					<Link className="" route="/rankings"><Trophy /> Rankings</Link>
-					{loaderData.user.type != "participant" && (
+					{hasPermission(grants, "review_t1", "review_t2") && (
 						<Link className="" route="/reviews"><Eye /> Reviews</Link>
 					)}
-					{loaderData.user.type == "admin" && (
+					{hasPermission(grants, "supa_admin", "review_lead", "shop_manager", "review_t1", "review_t2") && (
 						<Link className="" route="/admin"><Shield /> Admin</Link>
 					)}
+					{hasPermission(grants, "fulfiller") && <Link className="" route="/fulfilment"><ShoppingBasket /> Fulfilment</Link>}
 				</ul>
 				<div className="flex flex-row justify-start">
 					<UserIcon />

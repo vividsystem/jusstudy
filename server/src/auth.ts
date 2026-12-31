@@ -17,7 +17,7 @@ interface AuthProfile {
 	email: string,
 	name: string,
 	sub: string, // =id
-	email_verified: string,
+	email_verified: boolean | string,
 	family_name: string,
 	nickname: string,
 	updated_at: number, //in UNIX Seconds
@@ -97,7 +97,7 @@ export const auth = betterAuth({
 						return {
 							name: profile.name,
 							email: profile.email,
-							emailVerified: profile.emailVerified,
+							emailVerified: profile.emailVerified === true || profile.email_verified === true || profile.email_verified === "true",
 							image: userInf?.imageUrl,
 							yswsEligible: profile.ysws_eligible,
 							verificationStatus: profile.verification_status,

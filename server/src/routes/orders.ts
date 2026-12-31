@@ -8,7 +8,15 @@ import { addresses, itemVariants, orderVariantSelection, shopItemOptions, shopIt
 import { and, count, desc, eq, getTableColumns, gte, inArray, sql } from "drizzle-orm";
 import { notifyOrderCreated } from "@server/services/slack/notify";
 import { HTTPException } from "hono/http-exception";
+import { budgetForBooks, changeBooks } from "@server/lib/books";
 import { loggedInAndEligible } from "@server/middleware/auth";
+
+const participantOrderColumns = {
+	id: shopOrders.id, userId: shopOrders.userId, regionId: shopOrders.regionId, quantity: shopOrders.quantity,
+	placedAt: shopOrders.placedAt, fulfilledAt: shopOrders.fulfilledAt, unitPrice: shopOrders.unitPrice,
+	totalPrice: shopOrders.totalPrice, status: shopOrders.fulfilmentStatus, trackingId: shopOrders.trackingId,
+	trackingNumber: shopOrders.trackingNumber, carrier: shopOrders.carrier,
+}
 
 export const orderRoutes = new Hono<Env>()
 	.post(
@@ -87,7 +95,7 @@ export const orderRoutes = new Hono<Env>()
 					.from(shopItemOptions)
 					.where(eq(shopItemOptions.itemId, data.itemId))
 				if (!expectedOptions) {
-					logger.error({ message: "aggregate count sql query didnt return anything", data })
+					logger.error({ itemId: data.itemId, regionId: region.id })
 					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 				if (expectedOptions.n > 0 && !data.optionVariants) {
@@ -138,7 +146,11 @@ export const orderRoutes = new Hono<Env>()
 
 				const variantCost: number = variants.reduce((acc, curr) => curr.additionalPrice + acc, 0)
 				const itemCost = (item.price + variantCost)
-				const totalCost = itemCost * data.quantity
+				const totalCost = Math.fround(itemCost * data.quantity)
+				const budgetUsdCents = budgetForBooks(totalCost)
+				if (!Number.isFinite(totalCost) || totalCost < 0 || budgetUsdCents > 100_000_000) {
+					throw new HTTPException(400, { message: "Order too expensive" })
+				}
 
 				const [u] = await tx.select().from(users).where(eq(users.id, user.id))
 				if (!u) {
@@ -156,11 +168,12 @@ export const orderRoutes = new Hono<Env>()
 						addressId: address.id,
 						unitPrice: itemCost,
 						totalPrice: totalCost,
+						budgetUsdCents,
 						regionId: region.id,
 						orderNotes: data.orderNotes
 					}).returning()
 				if (!placedOrder) {
-					logger.error({ userId: user.id, data, item, variants }, "Couldnt place order")
+					logger.error({ userId: user.id, itemId: item.id }, "Could not place order")
 					throw new HTTPException(500, { message: "Something went wrong" })
 				}
 
@@ -169,22 +182,13 @@ export const orderRoutes = new Hono<Env>()
 				if (opts.length !== 0) {
 					const selection = await tx.insert(orderVariantSelection).values(opts).returning()
 					if (selection.length == 0) {
-						logger.error({ userId: user.id, data, item, variants, placedOrder }, "Couldnt make variant selection")
+						logger.error({ userId: user.id, orderId: placedOrder.id }, "Could not save variant selection")
 						throw new HTTPException(500, { message: "Something went wrong" })
 					}
 				}
 
-				const [charged] = await tx
-					.update(users)
-					.set({ coins: sql`${users.coins} - ${totalCost}` })
-					.where(and(
-						eq(users.id, u.id),
-						gte(users.coins, totalCost)
-					))
-					.returning({ id: users.id })
-				if (!charged) {
-					throw new HTTPException(400, { message: "Order too expensive" })
-				}
+				await changeBooks(tx, { userId: u.id, actorId: u.id, delta: -totalCost, kind: "purchase",
+					orderId: placedOrder.id, reason: "Shop checkout" })
 
 				if (item.quantity != null) {
 					const [reservedStock] = await tx
@@ -213,7 +217,8 @@ export const orderRoutes = new Hono<Env>()
 				logger.warn({ orderId: placedOrder.id, res, userId: user.id }, "notification order creation failed")
 			}
 
-			return c.json({ order: placedOrder }, 201)
+			return c.json({ order: { id: placedOrder.id, itemId: placedOrder.itemId, quantity: placedOrder.quantity,
+				placedAt: placedOrder.placedAt, totalPrice: placedOrder.totalPrice } }, 201)
 		})
 	.get(
 		"/:orderId",
@@ -231,8 +236,8 @@ export const orderRoutes = new Hono<Env>()
 			const orderId = c.req.param("orderId")
 
 
-			const { addressId, orderNotes, ...rest } = getTableColumns(shopOrders)
-			const order = await db.select(rest).from(shopOrders).where(eq(shopOrders.id, orderId))
+			const order = await db.select({ ...participantOrderColumns, itemId: shopOrders.itemId }).from(shopOrders)
+				.where(and(eq(shopOrders.id, orderId), eq(shopOrders.userId, user.id)))
 			if (order.length == 0) {
 				return c.json({ message: "Resource not found" }, 404)
 			} else if (order[0]!.userId != user.id) {
@@ -253,9 +258,8 @@ export const orderRoutes = new Hono<Env>()
 		async (c) => {
 			const user = c.get("user")
 
-			const { addressId, orderNotes, itemId, ...rest } = getTableColumns(shopOrders)
 			const orders = await db.select({
-				...rest,
+				...participantOrderColumns,
 				item: {
 					id: shopItems.id,
 					name: shopItems.name,

@@ -1,6 +1,7 @@
-import { requireRole } from "@client/lib/middleware"
+import { requireStaffLoader } from "@client/lib/staff"
+export { default as ErrorBoundary } from "@client/components/admin/StaffAccessError"
 import { Outlet } from "react-router"
 
 
-export const clientMiddleware = [requireRole("reviewer", "fraud", "admin")]
+export const clientLoader = requireStaffLoader("review_t1", "review_t2")
 export default function ReviewerLayout() { return <Outlet /> }

@@ -1,3 +1,4 @@
+import { requireStaffLoader } from "@client/lib/staff"
 import ShopItemForm, { OptionsForm, RegionForm, type NewOption } from "@client/components/admin/Shop"
 import Button from "@client/components/Button"
 import { ItemImageUpload } from "@client/components/FileUpload"
@@ -74,3 +75,5 @@ export default function AddShopItemPage() {
 
 	)
 }
+
+export const clientLoader = requireStaffLoader("shop_manager")

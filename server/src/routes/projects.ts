@@ -13,7 +13,7 @@ import { projectRatingsRoute } from "./vote";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { getHackatimeAccessToken } from "@server/lib/auth";
 import { HTTPException } from "hono/http-exception";
-import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
+import { hasStaffPermission, loggedInAndEligible, requireStaff } from "@server/middleware/auth";
 import { bodyLimit } from "hono/body-limit";
 import { MAX_FILE_SIZE } from "@shared/vars";
 import { z } from "zod";
@@ -112,7 +112,7 @@ export const projectsRoute = new Hono<Env>()
 			const [project] = await db.select({ creatorId: projects.creatorId }).from(projects).where(eq(projects.id, id))
 			if (!project) {
 				return c.json({ message: "Resource not found" }, 404)
-			} else if (user.type != "admin" && user.id !== project.creatorId) {
+			} else if (!await hasStaffPermission(user, "supa_admin") && user.id !== project.creatorId) {
 				return c.json({ message: "Forbidden" }, 403)
 			}
 
@@ -139,7 +139,7 @@ export const projectsRoute = new Hono<Env>()
 			const [project] = await db.select({ creatorId: projects.creatorId }).from(projects).where(eq(projects.id, id))
 			if (!project) {
 				return c.json({ message: "Resource not found" }, 404)
-			} else if (user.type != "admin" && user.id !== project.creatorId) {
+			} else if (!await hasStaffPermission(user, "supa_admin") && user.id !== project.creatorId) {
 				return c.json({ message: "Forbidden" }, 403)
 			}
 
@@ -167,7 +167,7 @@ export const projectsRoute = new Hono<Env>()
 				400: messageResponse("Bad request", ["Project not locked"])
 			}
 		}),
-		loggedInAsType(["admin"]),
+		requireStaff("supa_admin"),
 		async (c) => {
 			const id = c.req.param("id")
 			const user = c.get("user")
