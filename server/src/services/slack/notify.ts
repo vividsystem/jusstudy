@@ -1,5 +1,5 @@
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
-import { ENV } from "@server/lib/config"
+import { ENV, STAGING } from "@server/lib/config"
 import { externalTracer, withSpan } from "@server/services/observability"
 import { externalServiceFailures } from "@server/services/observability/metrics"
 
@@ -20,6 +20,7 @@ interface SpanConfig {
 }
 
 async function makeRequest<V>(path: string, spanCfg: SpanConfig, body: V): Promise<NotsResponse | { ok: false } & BotErrorType> {
+	if (STAGING) return { ok: false, detail: "Bot notifications are disabled in staging" };
 	return await withSpan(externalTracer, SpanKind.CLIENT, spanCfg.spanName, async (span) => {
 		try {
 			if (spanCfg.attributes) {

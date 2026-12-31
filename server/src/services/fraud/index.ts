@@ -1,7 +1,7 @@
 import type { QueryObject } from "@server/services/db"
 import { devlogAttachments, devlogs, externalFraudReviews, projects, timeEntries, timeHackatimeLinks, users } from "@server/services/db/schema"
 import { and, eq, lt, gt, sql, asc } from "drizzle-orm"
-import { ENV } from "@server/lib/config"
+import { ENV, STAGING } from "@server/lib/config"
 import { externalTracer, withSpan } from "@server/services/observability"
 import { fraudReviewFailures } from "@server/services/observability/metrics"
 import { SpanKind } from "@opentelemetry/api"
@@ -47,6 +47,7 @@ export class FraudReviewResponseError extends Error {
 }
 
 export async function postFraudReviewRequest(body: FraudRequestBody) {
+	if (STAGING) throw new FraudReviewResponseError("Fraud review is disabled in staging");
 	return withSpan(externalTracer, SpanKind.CLIENT, "post_fraud_request", async (span) => {
 		const res = await fetch(`https://telescreen.hackclub.com/api/v1/ysws/projects`, {
 			method: "POST",

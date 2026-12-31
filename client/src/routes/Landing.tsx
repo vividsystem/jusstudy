@@ -3,7 +3,7 @@ import { authClient } from "../lib/auth-client";
 import { clientURL } from "../lib/urls";
 import Button from "@client/components/Button";
 import RewardBox from "@client/components/RewardBox";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useSearchParams } from "react-router";
 
@@ -165,6 +165,56 @@ function Footer() {
 		</footer>
 	)
 }
+function StagingLogin() {
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState(false);
+
+	async function signIn(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		const data = new FormData(event.currentTarget);
+		setPending(true);
+		setError(false);
+
+		try {
+			const result = await authClient.signIn.email({
+				email: String(data.get("email")),
+				password: String(data.get("password")),
+				rememberMe: false,
+			});
+			if (result.error) {
+				setError(true);
+				return;
+			}
+			window.location.assign("/home");
+		} catch {
+			setError(true);
+		} finally {
+			setPending(false);
+		}
+	}
+
+	return (
+		<main className="min-h-screen bg-beige px-6 py-16 text-dark-red">
+			<form className="mx-auto flex max-w-sm flex-col gap-5" onSubmit={signIn}>
+				<img src="/logo_landing.svg" alt="Jus’Study" className="w-64" />
+				<h1 className="text-3xl font-bold">Staging sign-in</h1>
+				<label className="flex flex-col gap-1">
+					Test account email
+					<input className="rounded border p-2" name="email" type="email" autoComplete="username" required />
+				</label>
+				<label className="flex flex-col gap-1">
+					Password
+					<input className="rounded border p-2" name="password" type="password" autoComplete="current-password" required />
+				</label>
+				<button className="rounded bg-dark-red p-3 text-egg-yellow" disabled={pending}>
+					{pending ? "Signing in…" : "Sign in"}
+				</button>
+				{error && <p role="alert">Sign-in failed. Check your test credentials and try again.</p>}
+			</form>
+		</main>
+	);
+}
+
 export default function Component() {
 	const [params] = useSearchParams()
 
@@ -178,6 +228,8 @@ export default function Component() {
 			callbackURL: clientURL(redirectTo).toString()
 		});
 	};
+
+	if (import.meta.env.VITE_STAGING_LOGIN === "true") return <StagingLogin />;
 
 	return (
 		<main className="w-full">

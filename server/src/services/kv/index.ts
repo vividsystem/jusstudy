@@ -1,8 +1,7 @@
 import { createClient } from "@redis/client"
-import { ENV } from "@server/lib/config"
+import { ENV, STAGING } from "@server/lib/config"
 
-const r = await createClient({ url: ENV.REDIS_URL })
-	.connect()
+const r = STAGING ? null : await createClient({ url: ENV.REDIS_URL }).connect()
 
 
 /*
@@ -17,6 +16,7 @@ export async function kvIncrementByOne(
 		upperBound?: number
 	}
 ) {
+	if (!r) throw new Error("Redis is disabled in staging")
 	return await r.increx(k, {
 		upperBound: cfg?.upperBound,
 		expiration: cfg?.expiration ? {

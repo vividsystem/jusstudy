@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import { externalTracer, withSpan } from "@server/services/observability"
-import { ENV } from "@server/lib/config"
+import { ENV, STAGING } from "@server/lib/config"
+import { HTTPException } from "hono/http-exception"
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api"
 import { S3Client } from "bun"
 
@@ -22,6 +23,7 @@ export function publicUrl(name: string) {
 }
 
 const uploadSingleFile = async (file: File, name: string, spanName: string) => {
+	if (STAGING) throw new HTTPException(503, { message: "File uploads are disabled in staging" });
 	return withSpan(externalTracer, SpanKind.CLIENT, spanName, async (span) => {
 		const bytes = await s3.file(name, { type: file.type }).write(file, {
 			partSize: 8 * 1024 * 1024,

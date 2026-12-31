@@ -18,8 +18,10 @@ COPY server ./server
 
 ARG VITE_CLIENT_URL
 ARG VITE_SERVER_URL
+ARG VITE_STAGING_LOGIN
 ENV VITE_CLIENT_URL=$VITE_CLIENT_URL \
-		VITE_SERVER_URL=$VITE_SERVER_URL
+		VITE_SERVER_URL=$VITE_SERVER_URL \
+		VITE_STAGING_LOGIN=$VITE_STAGING_LOGIN
 
 
 RUN cd client && bun run build
@@ -41,4 +43,13 @@ COPY nginx_api_proxy.conf /etc/nginx/snippets/nginx_api_proxy.conf
 COPY nginx_security_headers.conf /etc/nginx/snippets/nginx_security_headers.conf
 COPY nginx_csp_app_policy.conf /etc/nginx/snippets/nginx_csp_app_policy.conf
 
+ARG STAGING_BACKEND_HOST
+USER root
+RUN if [ -n "$STAGING_BACKEND_HOST" ]; then \
+      sed -i '/^resolver 127\.0\.0\.11 /d' /etc/nginx/snippets/nginx_api_proxy.conf && \
+      sed -i "s/backend:3000/${STAGING_BACKEND_HOST}:3000/g" /etc/nginx/conf.d/default.conf /etc/nginx/snippets/nginx_api_proxy.conf && \
+      printf 'User-agent: *\nDisallow: /\n' > /usr/share/nginx/html/docs/robots.txt; \
+    fi
+
+USER nginx
 EXPOSE 8080

@@ -3,6 +3,8 @@ import { z } from 'zod';
 
 const logLevelSchema = z.literal(["fatal", "error", "warn", "info", "debug", "trace"])
 
+export const STAGING = process.env.JUSSTUDY_STAGING === "true";
+
 const envSchema = z.object({
 	BETTER_AUTH_SECRET: z.string().min(32),
 	DATABASE_URL: z.url(),
@@ -39,4 +41,36 @@ const envSchema = z.object({
 
 type Env = z.infer<typeof envSchema>;
 
-export const ENV: Env = envSchema.parse(process.env);
+const stagingIntegrationDefaults = {
+	BOT_HOST: "https://disabled.invalid",
+	BOT_ACCESS_TOKEN: "disabled",
+	FRAUD_API_KEY: "disabled",
+	FRAUD_SIGNING_SECRET: "disabled",
+	HACKCLUB_AUTH_CLIENT_ID: "disabled",
+	HACKCLUB_AUTH_CLIENT_SECRET: "disabled",
+	AWS_ACCESS_KEY_ID: "disabled",
+	AWS_SECRET_ACCESS_KEY: "disabled",
+	AWS_ENDPOINT_URL_S3: "https://disabled.invalid",
+	CDN_PUBLIC_ENDPOINT: "https://disabled.invalid",
+	HACKATIME_UID: "disabled",
+	HACKATIME_SECRET: "disabled",
+	REDIS_URL: "redis://disabled.invalid:6379",
+};
+
+export const ENV: Env = envSchema.parse(
+	STAGING ? { ...process.env, ...stagingIntegrationDefaults, OTEL_EXPORTER_OTLP_ENDPOINT: undefined } : process.env
+);
+
+if (STAGING) {
+	const database = new URL(ENV.DATABASE_URL);
+	const origin = new URL(ENV.SERVER_URL);
+	const stagingDatabase = /^pg-jusstudy-staging-rw\.ysws-jus-study-staging-[a-f0-9]+\.svc\.cluster\.local$/;
+	const localTest = process.env.NODE_ENV === "test" && database.hostname === "127.0.0.1";
+	if (!localTest && (!stagingDatabase.test(database.hostname) || database.pathname !== "/ysws_jus_study_staging_jusstudy_staging")) {
+		throw new Error("Staging requires the dedicated Orchard staging database");
+	}
+	if (origin.protocol !== "https:" || !origin.hostname.endsWith(".k.hackclub.dev") ||
+		origin.origin !== ENV.SERVER_URL || ENV.SERVER_URL !== ENV.CLIENT_URL || ENV.SERVER_URL !== ENV.CORS_ORIGIN) {
+		throw new Error("Staging requires one Orchard HTTPS origin");
+	}
+}

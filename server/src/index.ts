@@ -18,7 +18,8 @@ import { requestLogger } from "./middleware/logger";
 import { devlogsRoute } from "./routes/devlogs";
 import { openAPIRouteHandler } from "hono-openapi";
 import { HTTPException } from "hono/http-exception"
-import { ENV } from "@server/lib/config";
+import { ENV, STAGING } from "@server/lib/config";
+import { prepareStagingDatabase } from "./lib/staging";
 import { httpInstrumentationMiddleware } from "@hono/otel"
 import { trace } from "@opentelemetry/api"
 import { logger as rootLogger } from "./logger"
@@ -77,7 +78,8 @@ const app = new Hono<Env>().basePath("/api")
 	.get("/status", (c) => {
 		return c.json({ message: "Up and running!" }, 200)
 	})
-	.use(rateLimiter())
+	.use(STAGING ? async (_c, next) => next() : rateLimiter())
+	.use("/integrations/*", async (c, next) => STAGING ? c.notFound() : next())
 	.route("/projects", projectsRoute)
 	.route("/users", usersRoutes)
 	.route("/shop", shopRoute)
@@ -121,8 +123,12 @@ app.onError((err, c) => {
 export type Client = ReturnType<typeof hc<AppType>>;
 export type AppType = typeof app;
 
-seed(db)
-
-startBackgroundWorkers()
+if (STAGING) {
+	await prepareStagingDatabase(db);
+	await seed(db);
+} else {
+	seed(db);
+	startBackgroundWorkers();
+}
 
 export default app;

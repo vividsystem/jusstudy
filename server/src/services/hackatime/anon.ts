@@ -1,9 +1,10 @@
-import { ENV } from "@server/lib/config";
+import { ENV, STAGING } from "@server/lib/config";
 import { externalTracer, withSpan } from "../observability";
 import { SpanKind, SpanStatusCode } from "@opentelemetry/api";
 import { externalServiceFailures } from "../observability/metrics";
 
 export async function getMultipleUserProjectsNoOauth(username: string, projects: string[]) {
+	if (STAGING) return { ok: false as const, error: "Hackatime is disabled in staging" };
 	return await withSpan(externalTracer, SpanKind.CLIENT, "hackatimeNoOauth.user.projects", async (span) => {
 		const res = await fetch(`https://hackatime.hackclub.com/api/v1/users/${username}/projects/details?projects=${projects.join(",")}&since=${ENV.START_DATE}`)
 		if (!res.ok) {
