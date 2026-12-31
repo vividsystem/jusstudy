@@ -40,7 +40,7 @@ export default function ReviewSubmissionForm({ shipId, stage, revision, draft, f
 	const navigate = useNavigate();
 	const [content, setContent] = useState(() => {
 		const { extraDeflationSeconds, ...saved } = draft ?? emptyDraft;
-		const remaining = Math.max(0, secondsAfterDeductions - (saved.deflateAi ? aiDeductionSeconds : 0));
+		const remaining = Math.max(0, secondsAfterDeductions - ((saved.deflateAi ?? emptyDraft.deflateAi) ? aiDeductionSeconds : 0));
 		const restoredPercent = saved.extraDeflationPercent ?? (extraDeflationSeconds && remaining
 			? Math.min(100, Number((extraDeflationSeconds * 100 / remaining).toFixed(6))) : 0);
 		return { ...emptyDraft, ...saved, extraDeflationPercent: restoredPercent };
@@ -145,12 +145,16 @@ export default function ReviewSubmissionForm({ shipId, stage, revision, draft, f
 						</label>
 						<fieldset className="grid gap-2 rounded-lg border border-dark-red/40 px-3 pb-3">
 							<legend className="px-1 font-bold">Deflation</legend>
-							<label className="flex items-start gap-2">
-								<input type="checkbox" className="mt-1" disabled={aiUnavailable} checked={content.deflateAi && !aiUnavailable}
-									onChange={event => update("deflateAi", event.target.checked)} />
-								<span>Deflate AI time {aiUnavailable ? "(breakdown unavailable)" :
-									`(one-third · ${formatDeduction(aiDeductionSeconds)})`}</span>
-							</label>
+							{aiUnavailable ? <p>AI time breakdown unavailable.</p> : <>
+								<p>{content.deflateAi
+									? `One-third of tracked AI time counts · ${formatDeduction(aiDeductionSeconds)} deducted`
+									: "All tracked AI time counts · no AI deduction"}</p>
+								<label className="flex items-start gap-2">
+									<input type="checkbox" className="mt-1" checked={!content.deflateAi}
+										onChange={event => update("deflateAi", !event.target.checked)} />
+									<span>Skip AI time deflation</span>
+								</label>
+							</>}
 							<button type="button" aria-expanded={showExtraDeflation}
 								className="justify-self-start underline"
 								onClick={() => setShowExtraDeflation(open => !open)}>Extra deflation</button>

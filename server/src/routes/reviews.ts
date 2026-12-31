@@ -227,7 +227,10 @@ export const shipReviewsRoute = new Hono<Env>()
 		const attachments = !logIds.length ? [] : await db.select().from(devlogAttachments)
 			.where(inArray(devlogAttachments.devlogId, logIds))
 		return c.json({
-			hours, fixes, stage, canDecide, t2History, t1Review: t1Reviews[0] ?? null, fraud: fraud[0] ?? null, draft: drafts[0]?.content ?? null,
+			hours: hours && ship.state === "pre-initial"
+				? { ...hours, aiDeductionSeconds: getAiDeduction(hours.claimedSeconds, hours.aiSeconds) }
+				: hours,
+			fixes, stage, canDecide, t2History, t1Review: t1Reviews[0] ?? null, fraud: fraud[0] ?? null, draft: drafts[0]?.content ?? null,
 			logs: logs.map(log => ({ ...log, attachments: attachments.filter(attachment => attachment.devlogId === log.id) })),
 		}, 200)
 	})

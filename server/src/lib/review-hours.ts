@@ -7,7 +7,9 @@ export function calculateReviewHours(claimedSeconds: number, aiSeconds: number |
 }
 
 export function getAiDeduction(claimedSeconds: number, aiSeconds: number | null) {
-	return aiSeconds === null ? null : Math.round(Math.min(claimedSeconds, aiSeconds) / 3)
+	if (aiSeconds === null) return null
+	const trackedAiSeconds = Math.min(claimedSeconds, aiSeconds)
+	return trackedAiSeconds - Math.round(trackedAiSeconds / 3)
 }
 
 export function calculateFinalSeconds(claimedSeconds: number, aiDeductionSeconds: number | null, fraudSeconds: number, overlapSeconds: number, otherDeductionSeconds: number) {

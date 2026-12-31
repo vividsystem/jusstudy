@@ -50,7 +50,7 @@ function Heatmap({ start, end, days }: { start: string; end: string; days: Revie
 	);
 }
 
-export default function Evidence({ hours, logs }: { hours: Hours | null; logs: {
+export default function Evidence({ hours, logs, showDefaultAiDeduction }: { hours: Hours | null; showDefaultAiDeduction: boolean; logs: {
 	id: string;
 	content: string;
 	createdAt: string;
@@ -67,7 +67,7 @@ export default function Evidence({ hours, logs }: { hours: Hours | null; logs: {
 	const summary = [
 		["Claimed time", hours.claimedSeconds],
 		["AI coding time", hours.aiSeconds],
-		["AI deduction", hours.aiDeductionSeconds],
+		[showDefaultAiDeduction ? "Default AI deduction" : "AI deduction", hours.aiDeductionSeconds],
 		["Fraud deduction", hours.fraudDeductionSeconds],
 		["Other deductions", hours.otherDeductionSeconds],
 		["Extra reviewer deflation", hours.reviewerDeductionSeconds],
