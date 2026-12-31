@@ -5,3 +5,5 @@ export * from "./shop"
 export * from "./time"
 
 export * from "./review"
+
+export * from "./staff"

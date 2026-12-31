@@ -9,7 +9,7 @@ import { internalServerError, messageResponse, missingPermissionsError, notFound
 import { describeRoute } from "hono-openapi";
 import { NewShipResponseSchema, ProjectShipsResponseSchema, ShipByIdResponseSchema, UserShipsResponseSchema } from "@shared/validation";
 import { notifyShipCreate } from "@server/services/slack/notify";
-import { loggedInAndEligible } from "@server/middleware/auth";
+import { eligibleOrReviewer, loggedInAndEligible } from "@server/middleware/auth";
 import { HTTPException } from "hono/http-exception";
 
 export const shipsRoute = new Hono<Env>()
@@ -24,7 +24,7 @@ export const shipsRoute = new Hono<Env>()
 				500: internalServerError
 			}
 		}),
-		loggedInAndEligible,
+		eligibleOrReviewer,
 		async (c) => {
 			const logger = c.get("logger")
 			const id = c.req.param("id")

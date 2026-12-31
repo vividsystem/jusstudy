@@ -1,7 +1,10 @@
 import { relations } from "drizzle-orm"
-import { boolean, integer, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core"
+import { boolean, integer, pgEnum, pgTable, primaryKey, real, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { addresses } from "./main"
 import { users } from "./auth"
+import { fulfilmentStatuses } from "@shared/staff"
+
+export const fulfilmentStatus = pgEnum("fulfilment_status", fulfilmentStatuses)
 
 
 export const shopRegions = pgTable("shop_regions", {
@@ -73,6 +76,18 @@ export const shopOrders = pgTable("shop_orders", {
 	unitPrice: real().notNull(),
 	totalPrice: real().notNull(),
 	trackingId: text(),
+	trackingNumber: text(),
+	carrier: text(),
+	fulfilmentStatus: fulfilmentStatus().default("new").notNull(),
+	assigneeId: text(),
+	budgetUsdCents: integer().notNull(),
+	approvedUsdCents: integer(),
+	requestedUsdCents: integer(),
+	actualUsdCents: integer(),
+	actualLocalMinor: integer(),
+	currency: text(),
+	vendor: text(),
+	purchaseReference: text(),
 	orderNotes: text(),
 	userId: text().references(() => users.id).notNull()
 })

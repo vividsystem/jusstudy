@@ -43,6 +43,8 @@ export default [
 			route("reviews/:id", "routes/reviews/ProjectReview.tsx"),
 		]),
 
+		route("fulfilment", "routes/fulfilment/Fulfilment.tsx"),
+
 		layout("routes/admin/AdminLayout.tsx", [
 			...prefix("admin", [
 				index("routes/admin/Admin.tsx"),
