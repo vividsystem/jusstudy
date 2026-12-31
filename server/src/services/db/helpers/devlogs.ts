@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import type { HelperCfg } from "@server/lib"
 import { isHardware } from "@shared/validation/projects"
 
-export async function createSoftwareDevlog(projectId: string, userId: string, anchorTimeInSeconds: number, content: string, cfg: HelperCfg) {
+export async function createSoftwareDevlog(projectId: string, userId: string, time: { anchorSeconds: number } | { journaledSeconds: number }, content: string, cfg: HelperCfg) {
 	return await db.transaction(async (tx) => {
 		// lock project
 		const [project] = await tx
@@ -26,6 +26,7 @@ export async function createSoftwareDevlog(projectId: string, userId: string, an
 
 
 		const offsetTime = lastEntry?.timeAnchor || 0
+		const anchorTimeInSeconds = "anchorSeconds" in time ? time.anchorSeconds : offsetTime + time.journaledSeconds
 		if (anchorTimeInSeconds <= offsetTime) {
 			throw new HTTPException(400, { message: "No time that could be logged" })
 		}

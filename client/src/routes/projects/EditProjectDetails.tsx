@@ -88,7 +88,7 @@ export default function EditProjectDetails({ params }: Route.ComponentProps) {
 			{!isPending ? (
 				<>
 					<div className="flex flex-col bg-dark-red rounded-4xl p-4 gap-8 w-1/2">
-						<BannerUpload onUpdate={(f) => setFile(f)} fallbackUrl={project?.banner} />
+						{import.meta.env.VITE_STAGING_LOGIN !== "true" && <BannerUpload onUpdate={(f) => setFile(f)} fallbackUrl={project?.banner} />}
 						<Input
 							type="text"
 							placeholder="Super duper great project name"
@@ -106,7 +106,6 @@ export default function EditProjectDetails({ params }: Route.ComponentProps) {
 							defaultValue={project?.description || undefined}
 						/>
 
-						{/* TODO: add project banner upload */}
 
 
 
@@ -138,7 +137,7 @@ export default function EditProjectDetails({ params }: Route.ComponentProps) {
 
 
 						{/* TODO: make this work on edit */}
-						<HackatimeProjectSelector onSelect={(inp) => setHackatimeProjects(prev => [...prev, inp])} />
+						{import.meta.env.VITE_STAGING_LOGIN !== "true" && <HackatimeProjectSelector onSelect={(inp) => setHackatimeProjects(prev => [...prev, inp])} />}
 					</div>
 
 					<div className="flex flex-row-reverse justify-start gap-4 w-1/2">

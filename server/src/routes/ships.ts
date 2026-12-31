@@ -1,4 +1,5 @@
 import db from "@server/services/db";
+import { STAGING } from "@server/lib/config";
 import { projectLocks, projects, projectShips, projectStats, timeEntries, timeShipSnapshots } from "@server/services/db/schema";
 import { and, desc, eq, getTableColumns, gt, isNull, ne, sum } from "drizzle-orm";
 import { Hono } from "hono";
@@ -106,7 +107,7 @@ export const projectShipRoute = new Hono<Env>()
 					throw new HTTPException(404, { message: "Resource not found" })
 				} else if (project.creatorId != user.id) {
 					throw new HTTPException(403, { message: "Forbidden" })
-				} else if (!project.banner) {
+				} else if (!STAGING && !project.banner) {
 					throw new HTTPException(400, { message: "Project banner for ship required" })
 				} else if (!project.demoLink) {
 					throw new HTTPException(400, { message: "Demo link required for ship" })

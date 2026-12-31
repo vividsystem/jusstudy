@@ -15,6 +15,7 @@ import { Input } from "@client/components/Input"
 
 export default function NewDevlog({ params: { projectId } }: Route.ComponentProps) {
 	const navigate = useNavigate()
+	const staging = import.meta.env.VITE_STAGING_LOGIN === "true"
 
 	const [images, setImages] = useState<File[]>([])
 	const [form, setForm] = useState<{
@@ -24,7 +25,7 @@ export default function NewDevlog({ params: { projectId } }: Route.ComponentProp
 	const { data: project } = useQuery(projectQuery(projectId))
 	const { mutate: createDevlog } = useMutation({
 		mutationFn: async () => {
-			if (images.length < 1) {
+			if (!staging && images.length < 1) {
 				throw new Error("You have to add atleast one attachment")
 			}
 			const parsed = NewDevlogRequestSchema.safeParse(form)
@@ -44,17 +45,18 @@ export default function NewDevlog({ params: { projectId } }: Route.ComponentProp
 
 			const data = await res.json()
 
-			const imageRes = await client.api.devlogs[":id"].attachment.$post({
-				param: { id: data.devlog.id },
-				form: {
-					images: images
+			if (images.length) {
+				const imageRes = await client.api.devlogs[":id"].attachment.$post({
+					param: { id: data.devlog.id },
+					form: {
+						images: images
+					}
+				})
+				if (!imageRes.ok) {
+					const data = await imageRes.json()
+					throw new Error(data.message)
 				}
-			})
-			if (!imageRes.ok) {
-				const data = await imageRes.json()
-				throw new Error(data.message)
 			}
-
 
 			navigate(`/projects/${projectId}/`)
 		}
@@ -62,18 +64,18 @@ export default function NewDevlog({ params: { projectId } }: Route.ComponentProp
 
 	return (
 		<main className="p-4 w-full min-h-screen flex flex-col items-center gap-4">
-			<PageHeader>New Devlog ({project?.unloggedTime ? secondsToFormatTime(project.unloggedTime) : "hackatime time not available"})</PageHeader>
+			<PageHeader>{staging ? "New Test Devlog" : `New Devlog (${project?.unloggedTime ? secondsToFormatTime(project.unloggedTime) : "hackatime time not available"})`}</PageHeader>
 			<textarea onChange={(ev) => setForm((p) => ({ ...p, content: ev.target.value }))} className="w-1/2 bg-dark-red min-h-1/2 rounded-4xl p-4 text-egg-yellow" placeholder="Write about what you did..." minLength={100}>
 			</textarea>
-			<ImageUpload onUpdate={(fs) => setImages(fs)} />
+			{!staging && <ImageUpload onUpdate={(fs) => setImages(fs)} />}
 
-			{project?.category && isHardware(project.category) && (
+			{(staging || (project?.category && isHardware(project.category))) && (
 				<Input
 					type="number"
 					name="hours"
 					placeholder=""
 					step={"0.1"}
-					label="Hours to log"
+					label={staging ? "Test hours to log" : "Hours to log"}
 					onInput={(val) => setForm((p) => ({ ...p, hoursJournaled: Number(val) }))}
 				/>
 			)}

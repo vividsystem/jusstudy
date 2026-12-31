@@ -74,7 +74,7 @@ export default function NewProjectPage() {
 		<main className="flex flex-col items-center text-4xl text-egg-yellow w-full min-h-screen gap-16 p-4">
 			<PageHeader>Create a new project</PageHeader>
 			<div className="flex flex-col bg-dark-red rounded-4xl p-4 gap-8 w-1/2">
-				<BannerUpload onUpdate={(f) => setFile(f)} />
+				{import.meta.env.VITE_STAGING_LOGIN !== "true" && <BannerUpload onUpdate={(f) => setFile(f)} />}
 				<Input
 					type="text"
 					placeholder="Super duper great project name"
@@ -115,7 +115,7 @@ export default function NewProjectPage() {
 				/>
 
 
-				{!isHardware(form.category) && (
+				{import.meta.env.VITE_STAGING_LOGIN !== "true" && !isHardware(form.category) && (
 					<HackatimeProjectSelector onSelect={(inp) => setHackatimeProjects(prev => [...prev, inp])} />
 				)}
 			</div>

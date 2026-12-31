@@ -1,5 +1,6 @@
 import { describeRoute, validator as zValidator } from "hono-openapi";
 import db from "@server/services/db";
+import { STAGING } from "@server/lib/config";
 import { devlogAttachments, devlogs, projects, timeEntries, users } from "@server/services/db/schema";
 import { DevlogResponseSchema, NewDevlogRequestSchema, NewDevlogResponseSchema, RecentDevlogsResponseSchema, isHardware } from "@shared/validation";
 import { desc, eq, getTableColumns, sql } from "drizzle-orm";
@@ -138,7 +139,8 @@ export const projectDevlogsRoute = new Hono<Env>()
 					"Hackatime account needs to be linked!",
 					"Hackatime projects need to be linked!",
 					"No time that could be logged",
-					"You must specify hours to log for hardware projects"
+					"You must specify hours to log for hardware projects",
+				"You must specify test hours to log in staging"
 				]),
 				500: internalServerError
 			}
@@ -163,12 +165,20 @@ export const projectDevlogsRoute = new Hono<Env>()
 			}
 
 			if (!isHardware(project.category)) {
+				if (STAGING) {
+					if (!data.hoursJournaled) return c.json({ message: "You must specify test hours to log in staging" }, 400)
+					const devlog = await createSoftwareDevlog(project.id, user.id, {
+						journaledSeconds: Math.round(data.hoursJournaled * 3600),
+					}, data.content, { logger })
+					return c.json({ devlog }, 201)
+				}
+
 				const stats = await getProjectHackatimeTime(projectId, c.req.raw.headers, { logger })
 				if (stats === null) {
 					return c.json({ message: "Hackatime projects need to be linked!" }, 400)
 				}
 
-				const devlog = await createSoftwareDevlog(project.id, user.id, stats.time, data.content, { logger })
+				const devlog = await createSoftwareDevlog(project.id, user.id, { anchorSeconds: stats.time }, data.content, { logger })
 
 				return c.json({ devlog: devlog }, 201)
 			} else {
