@@ -1,6 +1,6 @@
 import { type QueryObject } from "@server/services/db"
-import { projectShips, timeEntries } from "../schema"
-import { and, desc, eq, gt, lt, ne, or, sum } from "drizzle-orm"
+import { projectShips, timeCorrections, timeEntries } from "../schema"
+import { and, desc, eq, gt, isNull, lt, notInArray, or, sum } from "drizzle-orm"
 import type { HelperCfg } from "@server/lib"
 import { ENV } from "@server/lib/config"
 
@@ -20,7 +20,7 @@ export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg
 		.from(projectShips)
 		.where(and(
 			eq(projectShips.projectId, projectId),
-			ne(projectShips.state, "failed"),
+			notInArray(projectShips.state, ["failed", "changes-requested"]),
 
 		))
 		.orderBy(desc(projectShips.createdAt))
@@ -36,7 +36,9 @@ export async function getCurrentShipTime(projectId: string, tx: QueryObject, cfg
 	const [entry] = await tx
 		.select({ timeSpent: sum(timeEntries.duration).mapWith(Number) })
 		.from(timeEntries)
+		.leftJoin(timeCorrections, eq(timeCorrections.timeEntryId, timeEntries.id))
 		.where(and(
+			isNull(timeCorrections.shipId),
 			eq(timeEntries.projectId, projectId),
 			gt(timeEntries.createdAt, startDate),
 			or(
@@ -71,7 +73,7 @@ export async function getShipTime(shipId: string, tx: QueryObject, cfg?: HelperC
 		.where(and(
 			eq(projectShips.projectId, ship.projectId),
 			lt(projectShips.createdAt, ship.createdAt),
-			ne(projectShips.state, "failed")
+			eq(projectShips.state, "finished")
 		))
 		.orderBy(desc(projectShips.createdAt))
 		.limit(1)
@@ -81,7 +83,9 @@ export async function getShipTime(shipId: string, tx: QueryObject, cfg?: HelperC
 	const [entry] = await tx
 		.select({ timeSpent: sum(timeEntries.duration).mapWith(Number) })
 		.from(timeEntries)
+		.leftJoin(timeCorrections, eq(timeCorrections.timeEntryId, timeEntries.id))
 		.where(and(
+			isNull(timeCorrections.shipId),
 			eq(timeEntries.projectId, ship.projectId),
 			gt(timeEntries.createdAt, startDate),
 			lt(timeEntries.createdAt, ship.createdAt)

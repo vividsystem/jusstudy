@@ -122,6 +122,7 @@ export async function requestFraudReview(shipId: string, projectId: string, star
 
 	await qo.insert(externalFraudReviews).values({
 		shipId: shipId,
+		createdAt: new Date(),
 		externalProjectId: res.id
 	})
 }

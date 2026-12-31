@@ -4,13 +4,11 @@ import { Hono } from "hono";
 import { ENV } from "@server/lib/config";
 import z from "zod"
 import type { Env } from "@server/index";
-import db from "@server/services/db";
-import { externalFraudReviews, projectLocks, projects, projectShips, projectStats, shopOrders, timeCorrections, timeEntries, users } from "@server/services/db/schema";
-import { and, desc, eq, isNull, lt, notInArray, or, sql } from "drizzle-orm";
-import { bumpStatus } from "@server/lib/ships";
+import db, { type Transaction } from "@server/services/db";
+import { externalFraudReviews, projectLocks, projects, projectShips, reviewHours, reviewT1Decisions, shopOrders, timeCorrections, timeEntries, users } from "@server/services/db/schema";
+import { and, desc, eq, gt, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { getShipTime } from "@server/services/db/helpers/time";
-import { calculatePayout } from "@server/lib/voting";
+import { currentFraudDeduction, getReviewHours } from "@server/services/db/helpers/reviews";
 
 const TOLERANCE_SECONDS = 300
 
@@ -56,6 +54,34 @@ const pingSchema = z.object({
 
 })
 
+async function reviseFraudEvidence(
+	tx: Transaction,
+	ship: typeof projectShips.$inferSelect,
+	nextState: "pre-t2" | "pre-fraud" | "failed",
+	deduction?: number,
+) {
+	const revision = ship.reviewRevision + 1
+	const priorHours = await getReviewHours(ship.id, ship.reviewRevision, tx)
+	if (priorHours) await tx.insert(reviewHours).values({
+		...priorHours, revision, fraudDeductionSeconds: deduction ?? priorHours.fraudDeductionSeconds,
+		overlapSeconds: 0, finalSeconds: null,
+	})
+	let state: (typeof projectShips.$inferSelect)["state"] = nextState
+	if (nextState !== "failed" && ship.state === "pre-initial") state = "pre-initial"
+	if (nextState !== "failed" && ship.state === "pre-t2") {
+		const [pending] = await tx.select().from(reviewT1Decisions)
+			.where(and(eq(reviewT1Decisions.shipId, ship.id), eq(reviewT1Decisions.revision, ship.reviewRevision)))
+		if (pending && priorHours) {
+			await tx.insert(reviewT1Decisions).values({
+				...pending, revision, content: { ...pending.content, revision },
+			})
+			state = "pre-t2"
+		}
+	}
+	await tx.update(projectShips).set({ state, payout: null, reviewRevision: revision, requiresT2: true })
+		.where(eq(projectShips.id, ship.id))
+}
+
 const robertIntegrationRoute = new Hono<Env>()
 	.post("/webhook",
 		validator("json", z.discriminatedUnion("event", [pingSchema, outcomeClearedSchema, outcomeSetSchema])),
@@ -80,8 +106,15 @@ const robertIntegrationRoute = new Hono<Env>()
 			}
 
 			return await db.transaction(async (tx) => {
+				const occurredAt = new Date(payload.event === "outcome.set" ? payload.outcome.reviewedAt : payload.clearedAt)
+				const [target] = await tx.select({ shipId: externalFraudReviews.shipId })
+					.from(externalFraudReviews).where(and(
+						eq(externalFraudReviews.externalProjectId, payload.projectId),
+						lte(externalFraudReviews.createdAt, occurredAt),
+					)).orderBy(desc(externalFraudReviews.createdAt)).limit(1)
+				if (!target) return c.json({ message: "Outdated" }, 200)
 				if (payload.event === "outcome.set") {
-					const finishedAt = new Date(payload.outcome.reviewedAt)
+					const finishedAt = occurredAt
 					const [externalRecord] = await tx
 						.update(externalFraudReviews)
 						.set({
@@ -90,7 +123,7 @@ const robertIntegrationRoute = new Hono<Env>()
 							confidence: payload.outcome.trustScore
 						})
 						.where(and(
-							eq(externalFraudReviews.externalProjectId, payload.projectId),
+							eq(externalFraudReviews.shipId, target.shipId),
 							or(
 								lt(externalFraudReviews.finishedAt, finishedAt),
 								and(
@@ -104,92 +137,44 @@ const robertIntegrationRoute = new Hono<Env>()
 						)).returning()
 					if (!externalRecord) return c.json({ message: "Outdated" }, 200)
 
-
-					const [ship] = await tx
-						.update(projectShips)
-						.set({ state: externalRecord.passed ? bumpStatus("pre-fraud") : "failed" })
-						.where(and(
-							eq(projectShips.id, externalRecord.shipId),
-							eq(projectShips.state, "pre-fraud")
-						)).returning()
-					if (!ship) {
-						logger.error({ shipId: externalRecord.shipId, payload }, "Ship state mismatch in fraud webhook")
-						throw new HTTPException(500, { message: "Something went wrong" })
+					const [ship] = await tx.select().from(projectShips)
+						.where(eq(projectShips.id, externalRecord.shipId)).for("update")
+					if (!ship) throw new HTTPException(404, { message: "Ship not found." })
+					if (ship.state === "finished" || ship.state === "changes-requested") {
+						return c.json({ message: "Outcome recorded for historical ship" }, 200)
 					}
 
-					const [creator] = await tx
-						.select({ id: users.id, slackId: users.slackId })
-						.from(users)
-						.innerJoin(projects, eq(projects.creatorId, users.id))
+					const [newer] = await tx.select({ id: projectShips.id }).from(projectShips).where(and(
+						eq(projectShips.projectId, ship.projectId),
+						ne(projectShips.id, ship.id),
+						gt(projectShips.createdAt, ship.createdAt),
+					)).limit(1)
+					if (newer) return c.json({ message: "Outcome recorded for historical ship" }, 200)
+
+					const [creator] = await tx.select({ id: projects.creatorId }).from(projects)
 						.where(eq(projects.id, ship.projectId))
-					if (!creator) {
-						logger.error({ shipId: externalRecord.shipId, projectId: ship.projectId, payload }, "Could not find project creator on failed fraud review")
-						throw new HTTPException(500, { message: "Something went wrong" })
+					if (!creator) throw new HTTPException(404, { message: "Project not found." })
+
+					const previousDeduction = await currentFraudDeduction(ship.id, tx)
+					const deduction = Math.round(3600 * payload.outcome.reviewFields.deflateHours)
+					const delta = previousDeduction - deduction
+					if (delta) {
+						const [lastEntry] = await tx.select({ timeAnchor: timeEntries.timeAnchor }).from(timeEntries)
+							.where(eq(timeEntries.projectId, ship.projectId)).orderBy(desc(timeEntries.createdAt)).limit(1)
+						if (!lastEntry) throw new HTTPException(409, { message: "Ship time is unavailable." })
+						const [entry] = await tx.insert(timeEntries).values({
+							type: "manual", duration: delta, projectId: ship.projectId, timeAnchor: lastEntry.timeAnchor,
+						}).returning({ id: timeEntries.id })
+						if (!entry) throw new HTTPException(500)
+						await tx.insert(timeCorrections).values({
+							timeEntryId: entry.id, externalFraudCorrection: true, shipId: ship.id,
+							reason: payload.outcome.reviewFields.deflationReason,
+						})
+						await tx.update(projects).set({ totalTime: sql`GREATEST(0, ${projects.totalTime} + ${delta})` })
+							.where(eq(projects.id, ship.projectId))
 					}
 
-
-					if (payload.outcome.reviewFields.deflateHours > 0) {
-						const [lastEntry] = await tx.select().from(timeEntries)
-							.where(
-								eq(timeEntries.projectId, ship.projectId),
-							)
-							.orderBy(desc(timeEntries.createdAt))
-							.limit(1)
-						if (!lastEntry) {
-							logger.error({ ship, payload }, "Cannot get last entry in fraud webhook")
-							throw new HTTPException(500, { message: "Something went wrong" })
-						}
-
-						const deflateSeconds = Math.round((-3600) * payload.outcome.reviewFields.deflateHours)
-
-						const [entry] = await tx
-							.insert(timeEntries)
-							.values({
-								type: "manual",
-								duration: deflateSeconds,
-								projectId: ship.projectId,
-								timeAnchor: lastEntry.timeAnchor,
-							}).returning()
-						if (!entry) {
-							logger.error({ creator, projectId: ship.projectId, payload }, "Could not insert time entry in fraud webhook")
-							throw new HTTPException(500, { message: "Something went wrong" })
-						}
-						await tx
-							.insert(timeCorrections)
-							.values({
-								timeEntryId: entry.id,
-								externalFraudCorrection: true,
-								shipId: ship.id,
-								reason: payload.outcome.reviewFields.deflationReason,
-							})
-
-						await tx
-							.update(projects)
-							.set({
-								totalTime: sql<number>`${projects.totalTime} - ${deflateSeconds}`
-							})
-							.from(timeEntries)
-							.where(and(
-								eq(projects.id, ship.projectId),
-								eq(timeEntries.projectId, ship.projectId)
-							)).returning()
-
-						const [pStats] = await tx.select().from(projectStats).where(eq(projectStats.projectId, ship.projectId))
-						if (!pStats) {
-							logger.error({ ship }, "Could not get project stats in fraud integration")
-							throw new HTTPException(500, { message: "Something went wrong" })
-						}
-
-						const t = await getShipTime(ship.id, tx)
-						if (!t.ok) throw new HTTPException()
-
-						const newPayout = calculatePayout(pStats.ordinal, 0, t.data.timeSpent)
-
-						await tx
-							.update(projectShips)
-							.set({ payout: newPayout })
-							.where(eq(projectShips.id, ship.id))
-					}
+					await reviseFraudEvidence(tx, ship, externalRecord.passed ? "pre-t2" : "failed", deduction)
 
 					if (!externalRecord.passed) {
 						await tx
@@ -214,7 +199,7 @@ const robertIntegrationRoute = new Hono<Env>()
 					return c.json({ message: "Success" }, 200)
 				}
 
-				const clearedAt = new Date(payload.clearedAt)
+				const clearedAt = occurredAt
 				const [externalRecord] = await tx
 					.update(externalFraudReviews)
 					.set({
@@ -224,7 +209,7 @@ const robertIntegrationRoute = new Hono<Env>()
 						lastClearedAt: clearedAt
 					})
 					.where(and(
-						eq(externalFraudReviews.externalProjectId, payload.projectId),
+						eq(externalFraudReviews.shipId, target.shipId),
 						or(
 							lt(externalFraudReviews.finishedAt, clearedAt),
 							and(
@@ -239,27 +224,21 @@ const robertIntegrationRoute = new Hono<Env>()
 					)).returning()
 				if (!externalRecord) return c.json({ message: "Outdated" }, 200)
 
-				const [ship] = await tx
-					.select()
-					.from(projectShips)
-					.where(eq(projectShips.id, externalRecord.shipId))
-				if (!ship) {
-					logger.error({ externalRecord, payload }, "Could not get ship on outcome clear")
-					throw new HTTPException(500, { message: "Something went wrong" })
+				const [ship] = await tx.select().from(projectShips)
+					.where(eq(projectShips.id, externalRecord.shipId)).for("update")
+				if (!ship) throw new HTTPException(404, { message: "Ship not found." })
+				if (ship.state === "finished" || ship.state === "changes-requested") {
+					return c.json({ message: "Outcome recorded for historical ship" }, 200)
 				}
-
-				await tx
-					.update(projectShips)
-					.set({ state: "failed" })
+				const [active] = await tx.select({ id: projectShips.id }).from(projectShips)
 					.where(and(
 						eq(projectShips.projectId, ship.projectId),
-						notInArray(projectShips.state, ["failed", "finished"])
+						notInArray(projectShips.state, ["failed", "finished", "changes-requested"]),
 					))
+				if (active && active.id !== ship.id) throw new HTTPException(409, { message: "A newer ship is active." })
 
-				await tx
-					.update(projectShips)
-					.set({ state: "pre-fraud" })
-					.where(eq(projectShips.id, ship.id))
+				await reviseFraudEvidence(tx, ship, "pre-fraud")
+
 
 				return c.json({ message: "Success" }, 200)
 			})

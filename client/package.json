@@ -21,6 +21,7 @@
     "lucide-react": "^0.562.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-markdown": "^10.1.0",
     "react-router": "^8.5.1",
     "server": "workspace:*",
     "shared": "workspace:*",

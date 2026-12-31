@@ -275,7 +275,7 @@ export const projectsRoute = new Hono<Env>()
 				.select()
 				.from(projectShips)
 				.where(and(
-					notInArray(projectShips.state, ["finished", "failed"]),
+					notInArray(projectShips.state, ["finished", "failed", "changes-requested"]),
 					eq(projectShips.projectId, project.id)
 				))
 			if (ongoingShip) {
@@ -475,7 +475,7 @@ export const projectsRoute = new Hono<Env>()
 				.select()
 				.from(projectShips)
 				.where(and(
-					notInArray(projectShips.state, ["finished", "failed"]),
+					notInArray(projectShips.state, ["finished", "failed", "changes-requested"]),
 					eq(projectShips.projectId, project.id)
 				))
 			if (ongoingShip) {

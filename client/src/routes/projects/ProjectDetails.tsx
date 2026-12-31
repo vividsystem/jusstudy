@@ -76,7 +76,8 @@ export default function ProjectDetails({ params }: Route.ComponentProps) {
 	const { data: devlogs } = useQuery(projectDevlogsQuery(params.projectId))
 	const { data: ships } = useQuery(projectShipsQuery(params.projectId))
 
-	const { mutate: shipProject } = useMutation({
+	const { mutate: shipProject, isPending: submittingShip, error: shipError } = useMutation({
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projectShips", params.projectId] }),
 		mutationFn: async () => {
 			const res = await client.api.projects[":id"].ships.$post({
 				param: { id: params.projectId }
@@ -101,15 +102,16 @@ export default function ProjectDetails({ params }: Route.ComponentProps) {
 			)}
 			{isOwner() && (
 				<div className="flex flex-row gap-4">
-					<Button onClick={() => {
+					<Button disabled={submittingShip} onClick={() => {
 						shipProject()
-					}} className="border-dark-red border-4 rounded-4xl flex items-center gap-2"><Ship /><span>Ship</span></Button>
+					}} className="border-dark-red border-4 rounded-4xl flex items-center gap-2"><Ship /><span>{ships?.[0]?.state === "changes-requested" ? "Resubmit ship" : "Ship"}</span></Button>
 					{ships?.find((s) => s.state == "pre-payout") && (
 						<Button onClick={() => {
 						}} className="border-dark-red border-4 rounded-4xl"><DollarSign /></Button>
 					)}
 				</div>
 			)}
+			{shipError && <p role="alert" className="text-lg">{shipError.message}</p>}
 			{devlogs && ships && (
 				<div className="w-full overflow-x-hidden flex flex-col gap-4 items-center">
 					{isOwner() && project && (
@@ -117,7 +119,7 @@ export default function ProjectDetails({ params }: Route.ComponentProps) {
 							Write Devlog
 						</Button>
 					)}
-					<Timeline project={project} devlogs={devlogs} ships={ships} />
+					<Timeline showOwnerReview={isOwner()} project={project} devlogs={devlogs} ships={ships} />
 				</div>
 			)}
 
