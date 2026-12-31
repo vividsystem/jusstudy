@@ -1,3 +1,4 @@
+import { requireStaffLoader } from "@client/lib/staff"
 import Button from "@client/components/Button"
 import Dialog, { type DialogHandle } from "@client/components/Dialog"
 import PageHeader from "@client/components/PageHeaders"
@@ -97,3 +98,5 @@ function RegionalItems({ regions }: { regions: { id: string, name: string }[] })
 	</>)
 
 }
+
+export const clientLoader = requireStaffLoader("shop_manager")

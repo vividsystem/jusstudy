@@ -10,7 +10,7 @@ import { getShipTime } from "@server/services/db/helpers/time";
 import { internalServerError, messageResponse, missingPermissionsError, notFoundError, successResponse, unauthorizedError } from "@server/lib/responses";
 import { notifyReviewAccept, notifyReviewReject } from "@server/services/slack/notify";
 import { HTTPException } from "hono/http-exception";
-import { loggedInAndEligible, loggedInAsType } from "@server/middleware/auth";
+import { hasStaffPermission, eligibleOrReviewer, requireStaff } from "@server/middleware/auth";
 import z from "zod"
 import { projectCategoryValues } from "@shared/vars";
 
@@ -18,7 +18,7 @@ import { getReviewFixes, getReviewHours, prepareReviewHours } from "@server/serv
 import { calculateFinalSeconds, getAiDeduction } from "@server/lib/review-hours";
 import { calculatePayout } from "@server/lib/voting";
 
-const staffRoles: ("admin" | "reviewer" | "fraud")[] = ["admin", "reviewer", "fraud"]
+import { hasPermission, reviewPermissions } from "@shared/staff"
 const staleReview = () => new HTTPException(409, { message: "This review has already been decided or changed. Reload the ship." })
 
 async function submitT1Review(id: string, reviewerId: string, data: Omit<T1Decision, "revision">, revision?: number) {
@@ -77,7 +77,7 @@ export const reviewsRoute = new Hono<Env>()
 				200: successResponse(PendingShipsResponseSchema)
 			}
 		}),
-		loggedInAsType(["admin", "reviewer", "fraud"]),
+		requireStaff(...reviewPermissions),
 		zValidator("query", z.object({
 			category: z.union([
 				z.enum(projectCategoryValues),
@@ -94,7 +94,7 @@ export const reviewsRoute = new Hono<Env>()
 				.from(projectShips)
 				.innerJoin(projects, eq(projectShips.projectId, projects.id))
 				.where(and(
-					inArray(projectShips.state, c.get("user").type === "admin" ? ["pre-initial", "pre-t2"] : ["pre-initial"]),
+					inArray(projectShips.state, [...(hasPermission(c.get("staffGrants"), "review_t1") ? ["pre-initial" as const] : []), ...(hasPermission(c.get("staffGrants"), "review_t2") ? ["pre-t2" as const] : [])]),
 					ne(projects.creatorId, c.get("user").id),
 					q?.category && q.category.length > 0 ? inArray(projects.category, q.category) : undefined
 				))
@@ -128,7 +128,7 @@ export const projectReviewsRoute = new Hono<Env>()
 				200: successResponse(ProjectReviewsResponseSchema)
 			}
 		}),
-		loggedInAndEligible,
+		eligibleOrReviewer,
 		async (c) => {
 			const user = c.get("user")
 			const id = c.req.param("id")
@@ -140,14 +140,15 @@ export const projectReviewsRoute = new Hono<Env>()
 			if (!project) {
 				return c.json({ message: "Resource not found" }, 404)
 			}
-			if (project.creatorId != user.id && user.type == "participant") {
+			const staff = user.id !== project.creatorId && await hasStaffPermission(user, ...reviewPermissions)
+			if (project.creatorId != user.id && !staff) {
 				return c.json({ message: "Forbidden" }, 403)
 			}
 
 			const { note, ...reviewCols } = getTableColumns(projectReviews)
 			const reviews = (await db.select({
 				review: {
-					...(user.type != "participant" && user.id != project.creatorId ? { note } : {}),
+					...(staff ? { note } : {}),
 					...reviewCols
 				}
 			}).from(projectShips)
@@ -171,7 +172,7 @@ export const shipReviewsRoute = new Hono<Env>()
 				404: notFoundError
 			}
 		}),
-		loggedInAsType(["participant", ...staffRoles]),
+		eligibleOrReviewer,
 		async (c) => {
 			const user = c.get("user")
 			const id = c.req.param("id")
@@ -184,10 +185,11 @@ export const shipReviewsRoute = new Hono<Env>()
 			}).from(projectShips).where(eq(projectShips.id, id)).innerJoin(projects, eq(projects.id, projectShips.projectId))
 			if (!ship) {
 				return c.json({ message: "Resource not found" }, 404)
-			} else if (ship.creatorId != user.id && user.type == "participant") {
+			}
+			const staff = user.id !== ship.creatorId && await hasStaffPermission(user, ...reviewPermissions)
+			if (ship.creatorId != user.id && !staff) {
 				return c.json({ message: "Forbidden" }, 403)
 			}
-			const staff = user.type != "participant" && user.id != ship.creatorId
 			const { note, ...reviewCols } = getTableColumns(projectReviews)
 			const reviews = await db.select({
 				...(staff ? { note } : {}),
@@ -196,7 +198,7 @@ export const shipReviewsRoute = new Hono<Env>()
 
 			return c.json({ state: ship.ship.state, reviews, fixes: await getReviewFixes(ship.ship, db) }, 200)
 		})
-	.get("/workspace", loggedInAsType(staffRoles), async (c) => {
+	.get("/workspace", requireStaff(...reviewPermissions), async (c) => {
 		const id = c.req.param("id")
 		if (!z.uuid().safeParse(id).success || !id) return c.json({ message: "Ship not found." }, 404)
 		const [row] = await db.select().from(projectShips)
@@ -206,7 +208,10 @@ export const shipReviewsRoute = new Hono<Env>()
 		const user = c.get("user")
 		if (project.creatorId === user.id) return c.json({ message: "You cannot review your own ship." }, 403)
 		const stage: "t1" | "t2" = ship.state === "pre-t2" ? "t2" : "t1"
-		const canDecide = ship.state === "pre-initial" || (stage === "t2" && user.type === "admin")
+		if (!hasPermission(c.get("staffGrants"), stage === "t2" ? "review_t2" : "review_t1")) {
+			return c.json({ message: "This review permission is required." }, 403)
+		}
+		const canDecide = ship.state === "pre-initial" || ship.state === "pre-t2"
 		const [hours, fixes, drafts, t2History, fraud, t1Reviews] = await Promise.all([
 			canDecide ? prepareReviewHours(ship, project) : getReviewHours(id, ship.reviewRevision, db),
 			getReviewFixes(ship, db),
@@ -231,12 +236,12 @@ export const shipReviewsRoute = new Hono<Env>()
 			logs: logs.map(log => ({ ...log, attachments: attachments.filter(attachment => attachment.devlogId === log.id) })),
 		}, 200)
 	})
-	.put("/draft", loggedInAsType(staffRoles), zValidator("json", ReviewDraftWriteSchema), async (c) => {
+	.put("/draft", requireStaff(...reviewPermissions), zValidator("json", ReviewDraftWriteSchema), async (c) => {
 		const id = c.req.param("id")
 		if (!id || !z.uuid().safeParse(id).success) return c.json({ message: "Ship not found." }, 404)
 		const user = c.get("user")
 		const data = c.req.valid("json")
-		if (data.stage === "t2" && user.type !== "admin") return c.json({ message: "Admin access required." }, 403)
+		if (!hasPermission(c.get("staffGrants"), data.stage === "t2" ? "review_t2" : "review_t1")) return c.json({ message: "This review permission is required." }, 403)
 		await db.transaction(async tx => {
 			const [row] = await tx.select().from(projectShips)
 				.innerJoin(projects, eq(projects.id, projectShips.projectId)).where(eq(projectShips.id, id))
@@ -253,7 +258,7 @@ export const shipReviewsRoute = new Hono<Env>()
 		})
 		return c.json({ message: "Draft saved." }, 200)
 	})
-	.post("/t2", loggedInAsType(["admin"]), zValidator("json", T2DecisionSchema), async (c) => {
+	.post("/t2", requireStaff("review_t2"), zValidator("json", T2DecisionSchema), async (c) => {
 		const id = c.req.param("id")
 		if (!id || !z.uuid().safeParse(id).success) return c.json({ message: "Ship not found." }, 404)
 		const user = c.get("user")
@@ -289,6 +294,9 @@ export const shipReviewsRoute = new Hono<Env>()
 			}
 
 			const submitted = pending?.content
+			if (pending?.reviewerId === user.id && submitted?.lockProject) {
+				throw new HTTPException(403, { message: "A different T2 reviewer must approve a project lock." })
+			}
 			const acceptsHours = !submitted || submitted.decision === "approve"
 			const releasesPayout = acceptsHours && fraud?.passed === true
 			if (releasesPayout && hours.aiSeconds === null && (!data.confirmedMissingAi || !data.reason)) {
@@ -314,7 +322,7 @@ export const shipReviewsRoute = new Hono<Env>()
 					await tx.insert(reviewFixes).values(submitted.fixes
 						.map((description, position) => ({ description, position, reviewShipId: id })))
 				}
-				if (submitted.lockProject) {
+				if (submitted.decision === "reject" && submitted.lockProject) {
 					await tx.insert(projectLocks).values({ projectId: ship.projectId, shipId: id }).onConflictDoNothing()
 				}
 			}
@@ -359,14 +367,14 @@ export const shipReviewsRoute = new Hono<Env>()
 		}
 		return c.json({ message: data.decision === "approve" ? "Admin approval recorded." : "Returned to the review queue." }, 201)
 	})
-	.post("/", loggedInAsType(staffRoles), zValidator("json", T1DecisionSchema), async (c) => {
+	.post("/", requireStaff("review_t1"), zValidator("json", T1DecisionSchema), async (c) => {
 		const id = c.req.param("id")
 		if (!id || !z.uuid().safeParse(id).success) return c.json({ message: "Ship not found." }, 404)
 		const { revision, ...decision } = c.req.valid("json")
 		await submitT1Review(id, c.get("user").id, decision, revision)
 		return c.json({ message: "Review sent to admin T2." }, 201)
 	})
-	.post("/lock", loggedInAsType(staffRoles), zValidator("json", LockReviewSchema), async (c) => {
+	.post("/lock", requireStaff("review_t1"), zValidator("json", LockReviewSchema), async (c) => {
 		const id = c.req.param("id")
 		if (!id || !z.uuid().safeParse(id).success) return c.json({ message: "Ship not found." }, 404)
 		await submitT1Review(id, c.get("user").id, {

@@ -1,3 +1,4 @@
+import { requireStaffLoader } from "@client/lib/staff"
 import ShopItemForm, { RegionForm, OptionsForm, type NewOption, type NewVariant } from "@client/components/admin/Shop"
 import Button from "@client/components/Button"
 import { client } from "@client/lib/api-client"
@@ -149,3 +150,5 @@ function EditItemForm(props: { item: ShopItemWithOptionsPrices, availabilities: 
 
 	)
 }
+
+export const clientLoader = requireStaffLoader("shop_manager")

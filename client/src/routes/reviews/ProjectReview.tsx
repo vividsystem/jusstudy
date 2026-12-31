@@ -7,6 +7,9 @@ import ReviewSubmissionForm from "@client/components/reviews/SubmissionForm";
 import ReviewHistory from "@client/components/reviews/History";
 import Evidence from "@client/components/reviews/Evidence";
 import type { Route } from "./+types/ProjectReview";
+import { requireStaffLoader } from "@client/lib/staff";
+
+export const clientLoader = requireStaffLoader("review_t1", "review_t2");
 
 function safeLink(url: string | null | undefined) {
 	return url && /^https?:\/\//i.test(url) ? url : undefined;
@@ -141,7 +144,7 @@ function ReviewMain({ data }: { data: ShipData }) {
 					fraud || ["pre-fraud", "pre-payout", "finished"].includes(ship.state) ? "Complete" : "Pending"}</p>
 				<p>Fraud review · {fraud?.passed === true ? "Approved" : fraud?.passed === false ? "Rejected" : "Pending or unavailable"}</p>
 				{t2History.map(decision => <div key={`${decision.shipId}:${decision.revision}`} className="mt-2">
-					<h3 className="font-bold">Admin T2 · {decision.returnedToQueue ? "Returned to queue" : decision.decision === "approve" ? "Approved" : "Changes requested"}</h3>
+					<h3 className="font-bold">T2 review · {decision.returnedToQueue ? "Returned to queue" : decision.decision === "approve" ? "Approved" : "Changes requested"}</h3>
 					<p>{decision.reason}</p>
 					<p className="text-sm">{decision.createdAt.slice(0, 10)} · Revision {decision.revision}
 						{hours && decision.revision !== hours.revision ? " (superseded)" : ""}</p>

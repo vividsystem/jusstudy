@@ -29,11 +29,12 @@ function OrderBox({ order }: {
 					<span>{order.quantity}x {order.item.name}</span>
 					<span>Price (total): {order.totalPrice}</span>
 
-					<span className={`w-fit p-2 border-4 rounded-md ${order.fulfilledAt ? "bg-green-400 border-green-500" : "bg-red-400 border-red-500"}`}>{order.fulfilledAt ? "Fulfilled" : "Not fulfilled"}</span>
+					<span className={`w-fit p-2 border-4 rounded-md ${order.fulfilledAt ? "bg-green-400 border-green-500" : "bg-red-400 border-red-500"}`}>{({ new: "Order placed", claimed: "Processing", purchased: "Purchased", fulfilled: "Fulfilled", blocked: "Processing", cancelled: "Cancelled and refunded" })[order.status]}</span>
 
-					{order.trackingId && (
-						<a href={order.trackingId} className="underline underline-offset-4 text-emerald-700">tracking link</a>
+					{order.trackingId && /^https?:\/\//i.test(order.trackingId) && (
+						<a href={order.trackingId} className="underline underline-offset-4 text-emerald-700">Track order</a>
 					)}
+					{order.trackingNumber && <span className="text-xl">{order.carrier ? `${order.carrier}: ` : "Tracking: "}{order.trackingNumber}</span>}
 				</div>
 			</div>
 

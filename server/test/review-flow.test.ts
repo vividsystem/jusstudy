@@ -28,15 +28,22 @@ test.skipIf(!testDatabase)("owner resubmission, concurrent T1 and T2, and Telesc
 	const { default: db } = await import("../src/services/db")
 	const {
 		accounts, externalFraudReviews, projects, projectShips, projectReviews, reviewHours,
-		reviewT1Decisions, reviewT2Decisions, sessions, timeEntries, timeHackatimeLinks, users, projectStats, votingRounds, votingRoundProjects,
+		reviewT1Decisions, reviewT2Decisions, sessions, staffGrants, projectLocks, timeEntries, timeHackatimeLinks, users, projectStats, votingRounds, votingRoundProjects,
 	} = await import("../src/services/db/schema")
 	const roles = ["participant", "reviewer", "reviewer", "admin", "admin", "participant"] as const
 	const identities = roles.map((type, index) => ({
 		id: randomUUID(), type, name: `Fixture ${index}`, nickname: `Fixture ${index}`,
-		email: `${randomUUID()}@example.invalid`, slackId: `fixture-${index}`,
+		email: `${randomUUID()}@example.invalid`, slackId: `U${randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`,
 		yswsEligible: true, verificationStatus: "verified",
 	}))
 	await db.insert(users).values(identities)
+	await db.insert(staffGrants).values([
+		{ userId: identities[1]!.id, permission: "review_t1" },
+		{ userId: identities[2]!.id, permission: "review_t1" },
+		{ userId: identities[3]!.id, permission: "review_t2" },
+		{ userId: identities[4]!.id, permission: "review_t2" },
+		{ userId: identities[2]!.id, permission: "review_t2" },
+	])
 	const sessionTokens = roles.map(() => randomUUID())
 	await db.insert(sessions).values(identities.map((identity, index) => ({
 		id: randomUUID(), userId: identity.id, token: sessionTokens[index]!, expiresAt: new Date(now + 3_600_000),
@@ -65,6 +72,7 @@ test.skipIf(!testDatabase)("owner resubmission, concurrent T1 and T2, and Telesc
 	let readmeMode: "available" | "missing" | "unavailable" | "failed" = "available"
 	globalThis.fetch = Object.assign(async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
 		const url = new URL(input instanceof Request ? input.url : input.toString())
+		if (url.hostname === "nda.hackclub.com") return Response.json({ status: "signed", nda_version: "fixture" })
 		if (url.hostname === "hackatime.hackclub.com") {
 			ownerTokenUsed ||= new Headers(init?.headers).get("Authorization") === "Bearer fixture-owner-token"
 			if (url.pathname.endsWith("/me")) return Response.json({ github_username: "fixture-user" })
@@ -165,6 +173,9 @@ test.skipIf(!testDatabase)("owner resubmission, concurrent T1 and T2, and Telesc
 		expect(beforeAdmin.state).toBe("pre-t2")
 		expect(beforeAdmin.fixes).toHaveLength(0)
 		expect(beforeAdmin.reviews).toHaveLength(0)
+		expect((await call(1, `${reviews(firstId)}/workspace`)).status).toBe(403)
+		const t2Queue = await (await call(3, "/api/reviews/pending")).json()
+		expect(t2Queue.pendingProjects.some((entry: { project_ships: { id: string } }) => entry.project_ships.id === firstId)).toBe(true)
 		const adminReview = await (await call(3, `${reviews(firstId)}/workspace`)).json()
 		expect(adminReview.t1Review.content.fixes).toEqual(["Add keyboard navigation."])
 		expect(adminReview.t1Review.content.note).toBe(approval.note)
@@ -266,7 +277,10 @@ test.skipIf(!testDatabase)("owner resubmission, concurrent T1 and T2, and Telesc
 			...approval, revision: 7, decision: "reject", justification: undefined, lockProject: true,
 		})).status).toBe(201)
 		expect((await (await call(0, reviews(second.id))).json()).state).toBe("pre-t2")
+		expect(await db.select().from(projectLocks).where(eq(projectLocks.shipId, second.id))).toHaveLength(0)
+		expect((await call(2, `${reviews(second.id)}/t2`, "POST", { ...adminApprove, revision: 7 })).status).toBe(403)
 		expect((await call(3, `${reviews(second.id)}/t2`, "POST", { ...adminApprove, revision: 7 })).status).toBe(201)
+		expect(await db.select().from(projectLocks).where(eq(projectLocks.shipId, second.id))).toHaveLength(1)
 		expect((await (await call(0, reviews(second.id))).json()).state).toBe("failed")
 
 		const [updateProject] = await db.insert(projects).values({
@@ -292,11 +306,12 @@ test.skipIf(!testDatabase)("owner resubmission, concurrent T1 and T2, and Telesc
 		const updateExternal = randomUUID()
 		await db.transaction(async tx => {
 			await tx.update(projectShips).set({ state: "pre-fraud" }).where(eq(projectShips.id, updateId))
-			await tx.insert(externalFraudReviews).values({ externalProjectId: updateExternal, shipId: updateId })
+			await tx.insert(externalFraudReviews).values({ externalProjectId: updateExternal, shipId: updateId, createdAt: new Date(now) })
 		})
 		expect((await fraud(updateExternal, "approved", 5)).status).toBe(200)
 		const missingAi = { ...t2, revision: 2, overlapSeconds: 0, reason: "No Hackatime breakdown for the manually documented update." }
-		expect((await call(3, `${reviews(updateId)}/t2`, "POST", missingAi)).status).toBe(400)
+		const needsAiConfirmation = await call(3, `${reviews(updateId)}/t2`, "POST", missingAi)
+		expect(needsAiConfirmation.status, await needsAiConfirmation.text()).toBe(400)
 		expect((await call(3, `${reviews(updateId)}/t2`, "POST", { ...missingAi, confirmedMissingAi: true })).status).toBe(201)
 	} finally {
 		globalThis.fetch = originalFetch

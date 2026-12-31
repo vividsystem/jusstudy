@@ -27,6 +27,9 @@ import seed from "@server/services/db/seed";
 import db from "@server/services/db";
 import { startBackgroundWorkers } from "./lib/workers";
 import integrationsRoute from "./routes/integrations";
+import type { StaffPermission } from "@shared/staff"
+import { fulfilmentRoute } from "./routes/fulfilment"
+import { fulfilmentAuthRoute } from "./routes/fulfilment-auth"
 import { rateLimiter } from "./middleware/rate-limiter";
 
 
@@ -35,6 +38,7 @@ export type Env = {
 		logger: Logger
 		user: typeof auth.$Infer.Session.user | null;
 		session: typeof auth.$Infer.Session.session | null
+		staffGrants: StaffPermission[]
 	} & RequestIdVariables
 }
 
@@ -87,6 +91,8 @@ const app = new Hono<Env>().basePath("/api")
 	.route("/ships", shipsRoute)
 	.route("/vote", voteRoute)
 	.route("/admin", adminRoute)
+	.route("/fulfilment-auth", fulfilmentAuthRoute)
+	.route("/fulfilment", fulfilmentRoute)
 	.route("/devlogs", devlogsRoute)
 	.route("/integrations", integrationsRoute)
 app.get("/openapi", openAPIRouteHandler(app, {
