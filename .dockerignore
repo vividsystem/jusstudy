@@ -2,3 +2,9 @@
 **/node_modules
 node_modules
 media/
+
+# Local handoff, test code, and migration-generation metadata.
+STAFF_PANELS_HANDOFF.md
+server/test/
+server/src/**/*.test.ts
+server/drizzle/meta/*_snapshot.json
