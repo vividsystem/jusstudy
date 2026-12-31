@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink } from "react-router";
+import { ChevronRight } from "lucide-react";
 import { client } from "@client/lib/api-client";
 import Button from "@client/components/Button";
 import PageHeader from "@client/components/PageHeaders";
@@ -10,6 +11,7 @@ import { useUser } from "@client/lib/useUser";
 
 export function ReviewQueue() {
 	const [search, setSearch] = useState("");
+	const [openedAt] = useState(Date.now);
 	const [stage, setStage] = useState("all");
 	const user = useUser();
 	const { data, isPending, isError, isFetching, refetch } = useQuery({
@@ -29,15 +31,15 @@ export function ReviewQueue() {
 	);
 
 	return (
-		<nav aria-label="Review queue" className="rounded-2xl border-2 border-dark-red bg-egg-yellow p-4 text-dark-red">
-			<h2 className="mb-3 text-xl font-bold">Review queue</h2>
-			<div className="grid gap-2">
+		<nav aria-label="Review queue" className="rounded-2xl border-2 border-dark-red bg-egg-yellow p-4 text-dark-red sm:p-6 [&_*]:font-sans!">
+			<h2 className="mb-4 text-2xl font-bold">Review queue</h2>
+			<div className="flex flex-col gap-3 sm:flex-row">
 				<input aria-label="Search projects" type="search" value={search}
 					onChange={event => setSearch(event.target.value)} placeholder="Search projects"
-					className="w-full rounded-lg border border-dark-red px-3 py-2" />
+					className="min-w-0 flex-1 rounded-lg border border-dark-red bg-white/70 px-3 py-2.5 placeholder:text-dark-red/70" />
 				{user.type === "admin" && (
 					<select aria-label="Review stage" value={stage} onChange={event => setStage(event.target.value)}
-						className="rounded-lg border border-dark-red px-3 py-2">
+						className="rounded-lg border border-dark-red bg-white/70 px-3 py-2.5">
 						<option value="all">All stages</option>
 						<option value="pre-initial">T1 review</option>
 						<option value="pre-t2">Admin T2</option>
@@ -50,18 +52,23 @@ export function ReviewQueue() {
 				<p>Couldn’t load pending reviews.</p>
 				<Button disabled={isFetching} onClick={() => void refetch()}>Retry</Button>
 			</div>}
-			{ships?.length === 0 && <p className="mt-3">{query ? "No matching ships." : "No ships awaiting review."}</p>}
-			<ul className="mt-3 grid gap-2">
+			{ships?.length === 0 && <p className="mt-4">{query || stage !== "all" ? "No matching ships." : "No ships awaiting review."}</p>}
+			<ul className="mt-4 grid gap-3">
 				{ships?.map(({ projects: project, project_ships: ship, timeShipped }) => (
 					<li key={ship.id}>
 						<NavLink to={`/reviews/${ship.id}`} className={({ isActive }) =>
-							`block rounded-xl border border-dark-red p-3 ${isActive ? "bg-dark-red text-egg-yellow" : "hover:bg-light-brown/20"}`}>
-							<span className="block break-words font-bold">{project.name}</span>
-							<span className="my-2 flex flex-wrap items-center gap-2 text-xs">
-								<ShipStateBadge status={ship.state} />
-								<span>{secondsToFormatTime(Math.max(0, timeShipped))}</span>
+							`flex items-center justify-between gap-3 rounded-xl border border-dark-red/60 p-4 ${isActive ? "bg-dark-red text-egg-yellow" : "bg-white/55 hover:bg-white/90"}`}>
+							<span className="grid min-w-0 gap-2">
+								<span className="break-words text-xl font-bold leading-tight">{project.name}</span>
+								<span className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm sm:text-base">
+									<span className="text-sm"><ShipStateBadge status={ship.state} /></span>
+									<span>{project.category}</span>
+									<span>{secondsToFormatTime(Math.max(0, timeShipped))} tracked</span>
+									<span>Queued {new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(
+										-Math.max(0, Math.floor((openedAt - Date.parse(ship.createdAt)) / 86400000)), "day")}</span>
+								</span>
 							</span>
-							<span className="text-sm">{project.category}</span>
+							<ChevronRight aria-hidden="true" className="size-5 shrink-0" />
 						</NavLink>
 					</li>
 				))}
@@ -75,7 +82,7 @@ export default function ReviewPortal() {
 		<main className="mx-auto w-full min-w-0 max-w-screen-2xl flex-1 p-4 md:p-6">
 			<Link to="/home" className="mb-4 inline-block underline lg:hidden">Home</Link>
 			<PageHeader>Review Portal</PageHeader>
-			<div className="mt-4 lg:max-w-sm"><ReviewQueue /></div>
+			<div className="mt-5 max-w-3xl"><ReviewQueue /></div>
 		</main>
 	);
 }

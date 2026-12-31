@@ -74,7 +74,7 @@ function ReviewMain({ data }: { data: ShipData }) {
 				{project.description && <p className="break-words">{project.description}</p>}
 				{banner && <img src={banner} alt={`${project.name} screenshot`} className="max-h-80 w-full rounded-xl object-contain" />}
 			</header>
-			<Evidence hours={hours} logs={workspace.logs} />
+			<Evidence hours={hours} logs={workspace.logs} showDefaultAiDeduction={ship.state === "pre-initial"} />
 		</div>
 		<aside className="grid min-w-0 gap-4">
 			{(t1Review || (workspace.stage === "t2" && legacyReview)) && (
@@ -101,7 +101,7 @@ function ReviewMain({ data }: { data: ShipData }) {
 						</>}
 						{t1Content?.decision === "approve" && <>
 							<dt className="font-bold">Reviewer deflation</dt>
-							<dd>{t1Content.deflateAi ? (hours?.aiSeconds === null ? "AI breakdown unavailable" : "One-third of AI time") : "AI deflation off"}
+							<dd>{t1Content.deflateAi ? (hours?.aiSeconds === null ? "AI breakdown unavailable" : "AI deduction applied") : "AI deflation off"}
 								{t1Content.extraDeflationPercent === undefined
 									? t1Content.extraDeflationSeconds > 0 && ` · ${t1Content.extraDeflationSeconds / 60} min extra`
 									: t1Content.extraDeflationPercent > 0 && ` · ${t1Content.extraDeflationPercent}% extra`}</dd>
