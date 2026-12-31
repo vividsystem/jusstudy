@@ -124,7 +124,7 @@ export type Client = ReturnType<typeof hc<AppType>>;
 export type AppType = typeof app;
 
 if (STAGING) {
-	await prepareStagingDatabase(db);
+	await prepareStagingDatabase();
 	await seed(db);
 } else {
 	seed(db);
