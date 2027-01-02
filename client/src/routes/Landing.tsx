@@ -174,7 +174,7 @@ export default function Component() {
 		const redirectTo = raw && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/home"
 		await authClient.signIn.social({
 			provider: "hackclub-auth",
-			newUserCallbackURL: clientURL("/onboarding").toString(),
+			newUserCallbackURL: clientURL("/onboarding?signup=1").toString(),
 			callbackURL: clientURL(redirectTo).toString()
 		});
 	};

@@ -32,6 +32,7 @@ export function Layout({
 	return (
 		<html lang="en">
 			<head>
+				<script defer src="https://cloud.umami.is/script.js" data-website-id="425c078a-fea8-4bc0-843d-7a5a725464dd"></script>
 				<meta charSet="UTF-8" />
 
 				<link rel="icon" href="/favicon.ico" sizes="any" />
